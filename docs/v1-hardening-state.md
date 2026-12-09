@@ -10,7 +10,7 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
 | 2. Visible reconciliation | done | `0e856e7` |
 | 3. Honest limits, robust test | done | `551112c` |
 | 4. Journey PDF | done | this commit |
-| 5. CI (step 5.4, optional) | committed; **GitHub run pending** (Yassine pushes) | this commit |
+| 5. CI (step 5.4, optional) | committed; **GitHub run pending** (Yassine pushes) | `45985d0`; journey updated in `docs: add CI to the journey report` |
 
 ## Check results
 
@@ -99,6 +99,10 @@ Spot checks (claim in the report, source, result):
 4. The README badge shows "no status" until a run on `main` exists; it points at `ci.yml` on `main`.
 5. If the run fails on something that passed here, the likely places are the runner image, the uv cache, or the service container's host and port.
 
+**Journey update after CI** (2026-12-09)
+- CI sentences updated in `docs/journey/aap-journey.md`: header commit `45985d0`, 60 commits (`git rev-list --count 45985d0`), the hardening list, known limits, what comes next. Rebuilt: 16 pages, 2 builds with the same MD5 (`26652cd51a91ff4b119ab55adc43d5f3`).
+- Pages whose text changed (1, 5, 7, 8, 12, 13) were rendered and looked at: nothing cut off. 0 mentions of an AI tool, 0 raw Markdown, table of contents unchanged.
+
 ## Decisions taken
 
 - `reconcile.py` exits 2 when it cannot compare (not 1), so "no database" is never read as a mismatch. Same convention as `pipeline.run` (D-046).
@@ -141,8 +145,15 @@ Spot checks (claim in the report, source, result):
 
 ## Uncommitted changes
 
-None after the block 5 commit.
+None. `git status` is clean after the last commit.
 
 ## Next step
 
-Add CI to the journey text (`docs/journey/aap-journey.md`), rebuild the PDF, check it, and commit `docs: add CI to the journey report`.
+The run is finished: blocks 1 to 4 and block 5 are committed, with their gates passing. What is left is Yassine's:
+
+1. **Push `feat/v1-hardening`** and read the first CI run (the checklist is under "What Yassine must check on GitHub", above). Delete the sabotage branch afterwards.
+2. **Dashboard text** (the `.pbix` was not edited). Typed numbers: "140 Python tests pass" is now **143**; "48 modelling decisions logged" is now **49**. The "229 dbt data tests" and "36 of 36 reconciled" lines are still true, and `scripts/reconcile.py` is the live proof of the second.
+3. **Dashboard sentences stronger than the data** (each is explained in `docs/demo.md`, "Limits to say out loud"): Predictability "Added work misses its due date 54% of the time, 2.8x more than committed work (20%)" (the numbers are right; the gap is partly built into the due-date rule); Flow "Work waits ~38 days before anyone starts it" (99.3% of that is time before the issue joins a sprint); Flow "Nomad's bugs per story almost doubled" (the cumulative ratio peaks at 0.89 at Sprint 8, then falls to 0.79); Health "each struggles for a different reason" (the reasons are simulator parameters).
+4. **Email.** The READMEs use `yassinebelhamadia28@gmail.com`, `pyproject.toml` has `yassinebelhamadia02@gmail.com`. Both were left as they were.
+
+Docker volumes at the end of this run: `aap-warehouse_pgdata` (the real warehouse) and four `tp-hadoop_*` volumes, which belong to another project and were not touched. This run created none, and no `aap-cleanrun` or `aap-sigterm` volume remains.

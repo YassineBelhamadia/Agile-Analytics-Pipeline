@@ -4,7 +4,7 @@ Why the project is built the way it is, and how it got there. A report written f
 
 Yassine Belhamadia. Master IA et Innovation Digitale, Université Mohammed V de Rabat, Faculté des Sciences.
 
-Written on 2026-12-09, on branch `feat/v1-hardening` (after commit `551112c`). The PDF is built from [`aap-journey.md`](aap-journey.md) by [`scripts/build_journey_pdf.py`](../../scripts/build_journey_pdf.py).
+Written on 2026-12-09, on branch `feat/v1-hardening` (after commit `45985d0`). The PDF is built from [`aap-journey.md`](aap-journey.md) by [`scripts/build_journey_pdf.py`](../../scripts/build_journey_pdf.py).
 
 <!-- pagebreak -->
 
@@ -74,7 +74,7 @@ Results from the shipped dataset (seed 22), from the READMEs and the metric page
 
 ## 2. The journey
 
-Dates are commit dates from `git log`. The project has 58 commits, from 2026-09-16 to 2026-12-09.
+Dates are commit dates from `git log`. The project has 60 commits, from 2026-09-16 to 2026-12-09.
 
 ### 2.1 First choices (2026-09-16 to 2026-09-17)
 
@@ -139,7 +139,7 @@ The Session 5 plan was detailed on 2026-11-03, and I confirmed it on 2026-11-06.
 - **The wrong database.** The first clean-run attempt reached the existing warehouse: `POSTGRES_*` variables exported in the shell overrode the clone's `.env`. The recorded run, in a separate Compose project on port 5434, matched 46 of 46 documented counts. The run now prints its target database first (D-048).
 - **SIGTERM.** A plain SIGTERM ended Python at once and left the mock API holding its port. It now takes the same cleanup path as Ctrl-C and exits 143 (D-048).
 
-CI (step 5.4) was moved out of the session on 2026-11-06, to run on its own branch.
+CI (step 5.4) was moved out of the session on 2026-11-06, to run on its own branch. It was written in the hardening run (section 2.11).
 
 ### 2.10 Dashboard and walkthrough (2026-11-17 to 2026-11-20)
 
@@ -153,7 +153,7 @@ A run to get v1 ready to present, in blocks, on `feat/v1-hardening`:
 2. **A visible reconciliation.** The proof that the warehouse equals the answer key lived only inside pytest, where a pass shows nothing. `scripts/reconcile.py` prints it: 12 of 12 per team, 36 of 36 sprints, exit 0 (D-049). A five-minute demo guide (`docs/demo.md`) came with it. Tests went from 140 to 143.
 3. **Honest limits, a robust test.** A staging test failed when the Postgres session time zone was Africa/Casablanca (13 == 14, a sprint across Morocco's clock change); both instants are now converted to UTC. The Q3 and Q5 pages now state the limits behind their findings (section 5).
 4. **This report.**
-5. **CI** is planned, not done.
+5. **CI** (step 5.4). `.github/workflows/ci.yml` runs on every push and pull request, against a `postgres:18.6` service container: `uv sync`, `generate_raw_data.py`, the two verify scripts and the full suite, and it fails the job if any test is skipped. I ran its commands in a fresh clone against a throwaway container: 143 passed, 0 skipped. **It has not run on GitHub yet**; the README badge shows no status until it does.
 
 <!-- pagebreak -->
 
@@ -271,7 +271,7 @@ Each decision below gives the context, the options, the choice, why the others l
 
 **Consequences.** Tests prove the values on their own schemas; the completeness checks prove that a given run lost nothing. The matching rule now exists twice (script and test), both calling the same answer key.
 
-**What I would revisit.** CI, when it comes, should run the full suite, not the fast subset. The completeness checks count rows and do not compare values. The reconciliation only means something on simulated data.
+**What I would revisit.** CI runs the full suite, not the fast subset, and fails on any skipped test; its first run on GitHub is still to be checked. The completeness checks count rows and do not compare values. The reconciliation only means something on simulated data.
 
 ## 4. How the numbers are proven
 
@@ -320,11 +320,11 @@ From the domain model, the stage pages and the hardening findings.
 - **Durations are calendar hours,** nights and weekends included. There is no date dimension.
 - **Pipeline limits.** Full refresh only, sequential requests; a failed `dbt build` can leave `marts` mixed; SIGKILL cannot be handled; exported variables win over `.env`.
 - **Dashboard.** Its headline sentences are typed text, some stronger than the data, and it still states 140 tests and 48 decisions. `docs/demo.md` lists what to say when each sentence is on screen.
-- **CI is not in place.** Nothing runs the tests on push yet.
+- **CI has not run on GitHub yet.** The workflow is committed and its commands pass locally; nothing has pushed it.
 
 ## 6. What comes next
 
-- **CI (step 5.4, block 5 of the hardening run, planned).** One GitHub Actions workflow on its own branch: install with uv, generate `raw_data/`, run the verify scripts and the full suite against a `postgres:18.6` service container, with throwaway credentials. The gate needs a green run on GitHub with 0 skipped tests, and a throwaway sabotage branch that turns it red.
+- **Check the first CI run on GitHub (step 5.4).** Push the branch and read the run: green, `143 passed`, no `SKIPPED` line. Then a throwaway branch that breaks one assertion must turn it red, and is deleted without merging.
 - **v1.1 candidates named in the docs.** Carryover of unfinished issues (with a membership end column), priority-aware queueing, staggered sprint starts, a date dimension, and a shadow schema swap for `marts`.
 - **Deferred on purpose.** Orchestration (Airflow or similar), and the written dbt vs. plain SQL comparison.
 
