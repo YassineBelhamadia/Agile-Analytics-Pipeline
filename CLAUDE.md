@@ -25,7 +25,7 @@ defensible in an interview, including the options we rejected.
   `parse.py` + `load_staging.py` fill all 8 `staging` tables, reconciled with `raw_data/`. `tests/`: pytest, no server.
 - `pipeline/`: one-command run, mock API subprocess, runtime completeness checks (docs/etl/05-pipeline.md).
 - `warehouse/`: Postgres compose file. `dbt/`: `stg` views, `marts` star schema (natural keys) + `rpt_` metric tables (D-033).
-- `.githooks/` + `.claude/settings.json`: hooks, permissions. `dashboard/`: Power BI, later. `docs/`: source of truth.
+- `.githooks/` + `.claude/settings.json`: hooks, permissions. `dashboard/`: Power BI report, 5 pages (binary; no test reads it). `docs/`: source of truth.
 
 ## Stack (locked, do not redesign; reasons in `docs/stack.md`)
 - Python (simulation, extraction, parsing), uv, pytest, FastAPI + uvicorn (mock API).
@@ -96,7 +96,7 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 - Hooks: `sh scripts/test_hooks.sh`; enable once per clone (Yassine only): `git config core.hooksPath .githooks`
 
 ## Working rules
-- Commit only on a feature branch (`feat/etl-session-N`), one commit per `docs/etl-plan.md` step,
+- Commit only on a feature branch (`feat/etl-session-N`, or the one a task names), one commit per `docs/etl-plan.md` step,
   after its gate passes, with the plan's message verbatim. Hooks enforce the format and the docs
   check (`docs/workflow.md`). Never push. Gate fails twice: stop, write a failure note, no commit.
 - Conventional Commits (feat, fix, refactor, docs, chore, test, ci); subject <= 72 chars. Never
@@ -110,14 +110,10 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 - No credentials in tracked files. `.env` is gitignored; `.env.example` holds placeholders.
 - Keep reports short: what changed, verification results, what was assumed, what was left out.
 
-## Current phase: ETL build, target date to be set (steps and gates: `docs/etl-plan.md`)
-0-1. Sessions 0 and 1: workflow scaffolding; capacity endpoint, Postgres in Docker, extraction client (done)
-2. Session 2: parsing and staging tables (done, on `feat/etl-session-2`)
-3. Session 3: dbt star schema (done, on `feat/etl-session-3`; docs/etl/03-dbt-star-schema.md)
-4. Session 4: sprint metrics and the six business questions (done, on `feat/etl-session-4`; docs/metrics/)
-5. Session 5: one-command pipeline, tests, docs, clean run from an empty database (done, on `feat/etl-session-5`; docs/clean-run.md)
-
-Next: CI on its own branch (etl-plan step 5.4), then the Power BI dashboard. Never cut the reconciliation against `sprint_report.py`.
+## Current phase: v1 built, hardening before the presentation (steps and gates: `docs/etl-plan.md`)
+Sessions 0 to 5 are done and merged: pipeline, tests, docs, clean run, and the 5-page Power BI report.
+Now: "v1 hardening" on `feat/v1-hardening`; progress, results and next step in `docs/v1-hardening-state.md` (read it first).
+Next: CI (etl-plan step 5.4). Never cut the reconciliation against `sprint_report.py`.
 
 ## Maintaining this file
 Update it whenever a decision, rule, command, phase or verification target changes, in the

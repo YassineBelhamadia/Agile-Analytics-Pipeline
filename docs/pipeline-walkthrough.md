@@ -2,7 +2,7 @@
 
 An evidence-based map of how data flows through this repo. Every statement names the file (and line range where useful) it comes from. Anything I could not confirm from the code is marked **not verified** and collected at the end.
 
-- Written on 2026-11-17, from the code at commit `6927d85` (branch `main`, working tree clean apart from an untracked `dashboard/AAP_dashboard.pbix`).
+- Written on 2026-11-17, from the code at commit `6927d85` (branch `main`). The Power BI file, `dashboard/AAP_dashboard.pbix`, is tracked in git (commit `8b0778e`).
 - Counts (3 teams, 530 issues, ...) are the shipped dataset, `SEED = 22` ([`simulator/clock.py:33`](../simulator/clock.py)).
 - Related pages, not repeated here: [`etl/`](etl/README.md) (one page per stage), [`metrics/`](metrics/README.md) (one per business question), [`decisions.md`](decisions.md), [`domain-model.md`](domain-model.md), [`clean-run.md`](clean-run.md).
 
@@ -230,7 +230,7 @@ Row counts are from [`etl/04-metrics.md`](etl/04-metrics.md#business-question-mo
 **Is there a check that produces "36 of 36 team-sprints reconciled"?**
 - **The reconciliation exists, but it only runs under pytest.** `tests/test_metrics.py::test_sprint_metrics_match_sprint_report_for_every_sprint` (line 174) builds the answer key with `compute_sprint_report` on `raw_data/`, reads `rpt_sprint_metrics`, asserts `len(actual) == 36` and `differences(expected, actual) == {}` over six values (committed, scope added, completed, hit, bug count, issue count). It **prints no "36 of 36" line**; it passes or fails.
 - **`pipeline.run` does not run it.** Its only "36" is the count equality `rpt_sprint_metrics` = `dim_sprint` = 36.
-- **The words "36 of 36 ... reconciled" appear only inside the Power BI file** (`dashboard/AAP_dashboard.pbix`, untracked): the `data` page's footer text box (`Refreshed by pipeline.run · 36 of 36 sprints reconciled`) and the "Definition of done" text box (`36 of 36 team-sprints reconciled with the source`, `229 dbt data tests pass`, `140 Python tests pass`, `48 modelling decisions logged`). In the report definition these are **static text runs, not DAX measures or queries**; no code in the repo emits or refreshes them (grepping the `.py`, `.sql` and `.yml` files for "reconciled" finds nothing; the word appears only in prose in the docs, `README.md` and `CLAUDE.md`). They are true today (the test passes, 229 and 140 match, D-001 to D-048 is 48 entries), but they will not change if the data does.
+- **The words "36 of 36 ... reconciled" appear only inside the Power BI file** (`dashboard/AAP_dashboard.pbix`): the `data` page's footer text box (`Refreshed by pipeline.run · 36 of 36 sprints reconciled`) and the "Definition of done" text box (`36 of 36 team-sprints reconciled with the source`, `229 dbt data tests pass`, `140 Python tests pass`, `48 modelling decisions logged`). In the report definition these are **static text runs, not DAX measures or queries**; no code in the repo emits or refreshes them (grepping the `.py`, `.sql` and `.yml` files for "reconciled" finds nothing; the word appears only in prose in the docs, `README.md` and `CLAUDE.md`). They are true today (the test passes, 229 and 140 match, D-001 to D-048 is 48 entries), but they will not change if the data does.
 
 ## 9. Power BI contract
 
@@ -255,7 +255,7 @@ Things I found that are surprising, brittle or inconsistent with the docs.
 3. **`CLAUDE.md` says the ingestion client maps Jira's custom fields.** The client returns raw bytes; the mapping (`customfield_10016`, `customfield_10020`, status IDs) is in `ingestion/parse.py`.
 4. **Sprint-issue pages are extracted and landed but never loaded** into staging. Memberships come from the changelog only; the sprint-issue lists are only used as an independent check.
 5. **`self` URLs in API payloads always say `http://localhost:8000`** (`mock_api/config.py:20`), whatever port the app serves on. Nothing in the pipeline follows them.
-6. **README says `dashboard/` is "(empty), planned, not started"**, but `dashboard/AAP_dashboard.pbix` exists (untracked: it is neither committed nor gitignored). `CLAUDE.md` also lists the dashboard as "later".
+6. **Closed on 2026-12-09.** The READMEs and `CLAUDE.md` used to call the dashboard empty or not started while `dashboard/AAP_dashboard.pbix` existed. The file is tracked, and they now describe it. The file itself is binary: git cannot show what changed in it, and no test reads it.
 7. **"Sprint goal hit" has no sprint goal behind it.** `is_hit` is `completed >= committed`, and `completed` includes scope-added points, so a sprint can be a hit with committed work unfinished (documented in `sprint_report.py` and `domain-model.md`).
 8. **No carryover:** unfinished work stays in its original sprint, so 343 points never count in any sprint's velocity (documented, `etl/04-metrics.md`). The dashboard's "late work share" is the visible effect.
 9. **The sentinel `'ALL'`** in `team_key` marks rollup rows in Q3 and Q4, and `rpt_q6_team_portfolio` filters on it. Tolerable, but a real team key `ALL` would collide.

@@ -8,7 +8,8 @@ Un pipeline de données qui croise les données de livraison Jira avec les donn�
 
 - **Problème.** Jira produit ses rapports équipe par équipe et ne connaît pas la capacité des équipes. Une vue transverse de la livraison rapportée à la capacité demande un pipeline dédié.
 - **Ce qu'il fait.** Il extrait des données au format Jira et des données de capacité pour trois équipes, sur 12 sprints chacune. Il les charge dans un entrepôt Postgres, modélise un schéma en étoile avec dbt et répond à six questions métier sous forme de tables prêtes à lire.
-- **Stack.** Python 3.13, SimPy, FastAPI, httpx, PostgreSQL 18 sous Docker, dbt Core 1.12, pytest, uv. Tableau de bord Power BI prévu.
+- **Stack.** Python 3.13, SimPy, FastAPI, httpx, PostgreSQL 18 sous Docker, dbt Core 1.12, pytest, uv, Power BI.
+- **Tableau de bord.** Un rapport Power BI de cinq pages sur les tables de résultats : [`dashboard/AAP_dashboard.pbix`](dashboard/AAP_dashboard.pbix).
 - **Preuves.** Les métriques de sprint sont égales à un corrigé indépendant (`simulator/sprint_report.py`) sur les 36 sprints. Le staging est égal, ligne à ligne, à la vérité terrain du simulateur. 140 tests pytest, 229 tests de données dbt et 30 tests de hooks passent. 34 tests de sabotage montrent que les contrôles savent échouer.
 - **Données.** Simulées, et servies par une imitation du contrat REST réel de Jira ([pourquoi](#une-note-sur-les-données)).
 - **Essayer.** [Démarrage rapide](#démarrage-rapide) : une seule commande construit l'entrepôt depuis une base vide, en environ 25 secondes depuis un clone une fois les téléchargements faits.
@@ -47,7 +48,7 @@ flowchart LR
   LAND --> STG[("Postgres : staging<br/>8 tables typées")]
   STG --> VIEWS["dbt : stg<br/>8 vues"]
   VIEWS --> MARTS["dbt : marts<br/>schéma en étoile + tables rpt_"]
-  MARTS -.-> BI["Tableau de bord Power BI<br/>(prévu)"]
+  MARTS --> BI["Tableau de bord Power BI<br/>5 pages"]
   RAW -. "contrôles indépendants" .-> CHECK{{"réconciliation pytest<br/>+ sprint_report.py"}}
   CHECK -.-> STG
   CHECK -.-> MARTS
@@ -64,7 +65,7 @@ Les flèches pleines représentent le flux de données. Les contrôles en pointi
 | Schéma en étoile dbt | Renommage dans les vues `stg`, puis 4 dimensions et 3 faits dans `marts` | dbt Core 1.12, dbt-postgres 1.11 | [`dbt/models/staging/`](dbt/models/staging/), [`dbt/models/marts/`](dbt/models/marts/) | [03-dbt-star-schema.md](docs/etl/03-dbt-star-schema.md) |
 | Métriques | Métriques de sprint et les six questions métier, en 10 tables `rpt_` | dbt (SQL) | [`dbt/models/metrics/`](dbt/models/metrics/) | [04-metrics.md](docs/etl/04-metrics.md), [metrics/](docs/metrics/README.md) |
 | Exécution en une commande | Lance toutes les étapes depuis une base vide, démarre et arrête l'API simulée, et vérifie après chaque étape que rien n'a été perdu | Python | [`pipeline/`](pipeline/) | [05-pipeline.md](docs/etl/05-pipeline.md) |
-| Tableau de bord | Rapport Power BI sur les tables `rpt_` | Power BI | [`dashboard/`](dashboard/) (vide) | prévu, pas commencé |
+| Tableau de bord | Rapport Power BI de 5 pages sur les tables `rpt_` | Power BI | [`dashboard/AAP_dashboard.pbix`](dashboard/AAP_dashboard.pbix) | [parcours, contrat Power BI](docs/pipeline-walkthrough.md#9-power-bi-contract) |
 
 ## Les six questions métier
 
@@ -90,7 +91,7 @@ Ce qui rend les chiffres fiables, avec la preuve de chaque point.
   - Les métriques de sprint sont égales au corrigé du simulateur sur les 36 sprints, pour les six valeurs qu'il produit ([04-metrics.md](docs/etl/04-metrics.md#reconciliation-with-the-answer-key-pytest)).
   - Les questions 1 à 5 sont recalculées en Python pur à partir de `raw_data/`, et la question 6 doit leur être égale, équipe par équipe ([`tests/test_metrics.py`](tests/test_metrics.py)).
   - Un test prouve qu'aucun horodatage brut ne tombe dans la première milliseconde après une borne de sprint : l'égalité exacte n'est pas due au hasard ([D-035](docs/decisions.md#d-035-the-millisecond-floor-is-checked-at-sprint-boundaries-not-tolerated)).
-- **Tests de sabotage.** 34 fonctions `test_sabotage_*` cassent volontairement une chose et vérifient que le bon contrôle échoue. Exemples : comparer des jours calendaires au lieu d'horodatages modifie 17 des 36 sprints. Une comparaison d'échéance inversée transforme 20,4 % en 79,6 %. Supprimer une page déposée fait échouer les comptages. Sans les hooks, 18 des 28 cas de test des hooks échouent ([workflow.md](docs/workflow.md#testing-the-hooks)).
+- **Tests de sabotage.** 34 fonctions `test_sabotage_*` cassent volontairement une chose et vérifient que le bon contrôle échoue. Exemples : comparer des jours calendaires au lieu d'horodatages modifie 17 des 36 sprints. Une comparaison d'échéance inversée transforme 20,4 % en 79,6 %. Supprimer une page déposée fait échouer les comptages. Sans les hooks, 19 des 30 cas de test des hooks échouent ([workflow.md](docs/workflow.md#testing-the-hooks)).
 - **Chargement idempotent et atomique.**
   - L'extraction écrit dans un répertoire temporaire et ne remplace `landing/` qu'après une exécution réussie. Une réexécution produit des fichiers identiques octet pour octet ([01-extraction.md](docs/etl/01-extraction.md)).
   - Le staging se charge en une seule transaction (`TRUNCATE` puis `COPY`). Une exécution qui échoue laisse les lignes précédentes exactement telles quelles, et les vues dbt sur le staging survivent à un rechargement. Des tests couvrent les deux ([D-022](docs/decisions.md#d-022-staging-reloads-by-truncate-and-copy-drop-and-recreate-only-on---rebuild)).
@@ -224,7 +225,7 @@ docker compose --env-file .env -f warehouse/docker-compose.yml down
 │   └── tests/          tests singuliers et 2 tests génériques personnalisés
 ├── tests/              pytest : extraction, staging, réconciliation, dbt, métriques, scripts de vérification, pipeline
 ├── docs/               décisions, modèle de domaine, référence de l'API, une page par étape et par question
-├── dashboard/          rapport Power BI (prévu, vide)
+├── dashboard/          rapport Power BI de 5 pages (AAP_dashboard.pbix)
 ├── .githooks/          commit-msg et pre-commit
 └── .env.example        paramètres factices, à copier dans .env
 ```
@@ -242,12 +243,13 @@ La documentation détaillée est en anglais.
   - [workflow.md](docs/workflow.md) : branches, contrôles, format des commits, hooks, permissions
   - [etl-plan.md](docs/etl-plan.md) : chaque commit prévu, avec son contrôle
   - [clean-run.md](docs/clean-run.md) : d'un clone neuf à chaque nombre documenté
+  - [pipeline-walkthrough.md](docs/pipeline-walkthrough.md) : le parcours des données, fichier par fichier, et ce que lit le rapport Power BI
 - **Données et contrats**
   - [domain-model.md](docs/domain-model.md) : entités, définitions des métriques de sprint, règle d'échéance, calibration, limites de la v1
   - [mock-api.md](docs/mock-api.md) : endpoints, pagination, JQL, erreurs, ce qui est confirmé ou supposé
   - [mock_api/README.md](mock_api/README.md) : lancer l'API simulée
 - **Étapes du pipeline** ([index](docs/etl/README.md))
-  - [01-extraction.md](docs/etl/01-extraction.md), [02-staging.md](docs/etl/02-staging.md), [03-dbt-star-schema.md](docs/etl/03-dbt-star-schema.md), [04-metrics.md](docs/etl/04-metrics.md), [05-pipeline.md](docs/etl/05-pipeline.md) (prévu)
+  - [01-extraction.md](docs/etl/01-extraction.md), [02-staging.md](docs/etl/02-staging.md), [03-dbt-star-schema.md](docs/etl/03-dbt-star-schema.md), [04-metrics.md](docs/etl/04-metrics.md), [05-pipeline.md](docs/etl/05-pipeline.md)
 - **Questions métier** ([index](docs/metrics/README.md))
   - [q1-velocity.md](docs/metrics/q1-velocity.md), [q2-velocity-vs-capacity.md](docs/metrics/q2-velocity-vs-capacity.md), [q3-breach-rate.md](docs/metrics/q3-breach-rate.md), [q4-time-per-status.md](docs/metrics/q4-time-per-status.md), [q5-bug-to-story.md](docs/metrics/q5-bug-to-story.md), [q6-portfolio.md](docs/metrics/q6-portfolio.md)
 
@@ -266,7 +268,7 @@ La documentation détaillée est en anglais.
 | Enveloppes pytest pour les scripts de vérification | terminé |
 | Documentation finale du pipeline et guide d'exécution à partir de zéro | terminé |
 | CI sur GitHub Actions, avec un conteneur de service Postgres | prévu, branche séparée |
-| Tableau de bord Power BI | prévu, pas commencé |
+| Tableau de bord Power BI, 5 pages | terminé |
 | Orchestration (Airflow ou équivalent) | reportée tant que la v1 ne tourne pas de bout en bout ([D-006](docs/decisions.md#d-006-orchestration-and-the-dbt-vs-plain-sql-write-up-are-deferred)) |
 
 **Limites connues de la v1** (d'après [domain-model.md](docs/domain-model.md#known-v1-limitations) et les pages des étapes) :
@@ -282,15 +284,15 @@ La documentation détaillée est en anglais.
 - **Les durées sont en heures calendaires,** nuits et week-ends compris. Il n'y a pas encore de dimension date.
 - **Rechargement complet uniquement.** L'extraction et le staging rechargent tout, les requêtes sont séquentielles, et toutes les pages déposées sont lues en mémoire.
 
-**Suite.** La CI sur sa propre branche ([etl-plan.md](docs/etl-plan.md#step-54-github-actions-ci-planned-separate-branch)), puis le tableau de bord Power BI sur les tables `rpt_`. Pistes pour une v1.1 citées dans la documentation : le report du travail inachevé, une file d'attente tenant compte des priorités, des démarrages échelonnés en début de sprint.
+**Suite.** La CI sur sa propre branche ([etl-plan.md](docs/etl-plan.md#step-54-github-actions-ci-planned-separate-branch)). Pistes pour une v1.1 citées dans la documentation : le report du travail inachevé, une file d'attente tenant compte des priorités, des démarrages échelonnés en début de sprint.
 
 ## À propos de l'auteur
 
 **Yassine Belhamadia**, étudiant en dernière année de master. Ce projet est le livrable data engineering de mon stage chez ISICOD. Je recherche un stage de fin d'études (PFE) en data engineering ou en analytics engineering, principalement en France, en Allemagne et au Maroc.
 
 - GitHub : [YassineBelhamadia](https://github.com/YassineBelhamadia)
-- LinkedIn : `www.linkedin.com/in/belhamadiayassine0220`
-- E-mail : `yassinebelhamadia28@gmail.com`
-- Master et université : `Universite mohammed V de Rabat - Faculte de science`
+- LinkedIn : [belhamadiayassine0220](https://www.linkedin.com/in/belhamadiayassine0220)
+- E-mail : [yassinebelhamadia28@gmail.com](mailto:yassinebelhamadia28@gmail.com)
+- Master et université : Master IA et Innovation Digitale, Université Mohammed V de Rabat, Faculté des Sciences
 
 Licence : [MIT](LICENSE).

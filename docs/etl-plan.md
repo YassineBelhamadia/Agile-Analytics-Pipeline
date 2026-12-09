@@ -689,3 +689,60 @@ Total planned work: 4.75 days. Steps 5.1 to 5.3 and 5.5 were all finished on 202
 Step 5.5 is never cut, only shortened: the acceptance and the README numbers stay, "docs polish" goes (the third item in the cut order; the second, the date dimension, is not in v1). The reconciliation against `simulator/sprint_report.py` is never cut.
 
 **Final report after 5.5:** a table of the commits; the clean-run counts and times; the suite and fast-subset runtimes; what the dashboard can rely on (the ten `rpt_` tables, their grains, `is_rollup`); every assumption made, and anything cut.
+
+---
+
+## v1 hardening: get v1 ready to present
+
+Branch: `feat/v1-hardening`. Added on 2026-12-09 and run unattended, blocks in order. Block 5 is [step 5.4](#step-54-github-actions-ci-planned-separate-branch). Progress and results are in [`v1-hardening-state.md`](v1-hardening-state.md). This section takes more commits than the 4 of a session, one per block.
+
+**If a gate fails twice** in this section: write the failure note in the state file, do not commit that work, set it aside with `git stash push -u`, and go on with what does not depend on it. This replaces "stop" for these blocks only.
+
+### Block 1: the repo tells the truth
+
+- **Scope.** Both READMEs, `CLAUDE.md`, the walkthrough and the project metadata describe what v1 contains: the dashboard exists, `05-pipeline.md` is done, the author links work. The unused console script and its "Hello" function go.
+- **Gate.** `uv sync` succeeds. `grep -rniE "planned, not started|planned, empty|Hello from" README*.md src CLAUDE.md` finds nothing. Every relative link in the changed pages resolves. The French and English READMEs say the same thing.
+- **Commit message:**
+
+```
+docs: describe the shipped dashboard and clean up leftovers
+
+Both READMEs, the walkthrough and the project metadata now match what v1 contains.
+```
+
+### Block 2: a reconciliation that can be shown live
+
+- **Scope.** `scripts/reconcile.py` compares `marts.rpt_sprint_metrics` with the answer key and prints the result; tests with a sabotage case; `docs/demo.md`. It is not part of `pipeline.run` ([D-044](decisions.md#d-044-the-completeness-check-is-its-own-module-and-compares-counts-between-adjacent-stages)).
+- **Gate.** `uv run --env-file .env python scripts/reconcile.py` prints 36 of 36 and exits 0. The sabotage test makes the check fail as designed. The full suite passes with 0 skipped.
+- **Commit message:**
+
+```
+feat(scripts): add a visible sprint reconciliation command
+
+Prints how many sprints match the answer key and names any difference, with a sabotage test and a demo guide.
+```
+
+### Block 3: honest limits and a robust test
+
+- **Scope.** The sprint-length check in `tests/test_staging.py` works in any session time zone; the SIGTERM-during-dbt test is run three times; the Q3 and Q5 pages and the demo guide state the limits behind the findings.
+- **Gate.** The full suite passes with 0 skipped. Every number added to the docs is reproduced by a recorded query.
+- **Commit message:**
+
+```
+fix(tests): make sprint length check timezone-safe
+
+Also documents the limits behind the deadline and bug findings so they are stated before being asked.
+```
+
+### Block 4: the decisions and journey PDF
+
+- **Scope.** `docs/journey/aap-journey.md`, its PDF, and `scripts/build_journey_pdf.py`, written from repository records only.
+- **Gate.** The PDF builds with one command. Every page is rendered to an image and looked at: nothing cut off, no raw Markdown, accents correct. Ten numbers or claims are checked against their source and listed in the state file.
+- **Commit message:**
+
+```
+docs: add the decisions and journey report
+
+A PDF built from the repository records, with its source and build script.
+```
+
