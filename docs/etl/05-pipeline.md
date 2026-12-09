@@ -141,7 +141,7 @@ Port 8000 (or the port of `AAP_API_BASE_URL`) must be free, so stop any mock API
 ### The whole suite (step 5.2)
 
 ```bash
-uv run --env-file .env python -m pytest -rs            # the gate: 140 tests, 0 skipped
+uv run --env-file .env python -m pytest -rs            # the gate: 143 tests, 0 skipped
 uv run --env-file .env python -m pytest -rs --reverse  # the same tests, backwards
 uv run python -m pytest -m "not postgres"              # the fast subset: no database, not a gate
 ```
@@ -159,6 +159,7 @@ Measured on 2026-11-06 on one machine (WSL2, Postgres in Docker). The times depe
 | Full suite, after step 5.3 | 134 | 134 passed, 0 skipped | 352.49 s (5 min 52 s) |
 | Full suite, after the SIGTERM fix ([D-048](../decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)) | 140 | 140 passed, 0 skipped | 319.74 s (5 min 20 s) |
 | Full suite after the SIGTERM fix, reverse order | 140 | 140 passed, 0 skipped | 320.98 s (5 min 21 s) |
+| Full suite after the reconcile command (2026-12-09, same machine running about 8 times slower) | 143 | 143 passed, 0 skipped | 2860.46 s (47 min 40 s) |
 | Fast subset after the SIGTERM fix, no `POSTGRES_*` set | 57 | 57 passed, 83 deselected | 24.1 s |
 
 ### Hooks

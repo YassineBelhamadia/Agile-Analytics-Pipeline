@@ -10,7 +10,7 @@ A data pipeline that combines Jira delivery data with team capacity data across 
 - **What it does.** Extracts Jira-shaped data and capacity data for three teams over 12 sprints each. Loads them into a Postgres warehouse, models a star schema in dbt, and answers six business questions as ready-to-read tables.
 - **Stack.** Python 3.13, SimPy, FastAPI, httpx, PostgreSQL 18 in Docker, dbt Core 1.12, pytest, uv, Power BI.
 - **Dashboard.** A five-page Power BI report on the result tables: [`dashboard/AAP_dashboard.pbix`](dashboard/AAP_dashboard.pbix).
-- **Proof.** Sprint metrics equal an independent answer key (`simulator/sprint_report.py`) on all 36 sprints. Staging equals the simulator's ground truth row by row. 140 pytest tests, 229 dbt data tests and 30 hook tests pass. 34 sabotage tests show the checks can fail.
+- **Proof.** Sprint metrics equal an independent answer key (`simulator/sprint_report.py`) on all 36 sprints. Staging equals the simulator's ground truth row by row. 143 pytest tests, 229 dbt data tests and 30 hook tests pass. 35 sabotage tests show the checks can fail. One command prints the sprint reconciliation: `scripts/reconcile.py`.
 - **Data.** Simulated, and served through a mock of Jira's real REST contract ([why](#a-note-on-the-data)).
 - **Try it.** [Quick start](#quick-start): one command builds the warehouse from an empty database, in about 25 seconds from a clone once the downloads are done.
 
@@ -91,7 +91,8 @@ What makes the numbers trustworthy, with the evidence for each.
   - Sprint metrics equal the simulator's answer key on all 36 sprints, for all six values it reports ([04-metrics.md](docs/etl/04-metrics.md#reconciliation-with-the-answer-key-pytest)).
   - Questions 1 to 5 are recomputed in plain Python from `raw_data/`, and question 6 must equal them team by team ([`tests/test_metrics.py`](tests/test_metrics.py)).
   - A test proves that no raw timestamp falls in the first millisecond after a sprint boundary, so the exact match is not luck ([D-035](docs/decisions.md#d-035-the-millisecond-floor-is-checked-at-sprint-boundaries-not-tolerated)).
-- **Sabotage tests.** 34 `test_sabotage_*` functions break one thing on purpose and assert that the right check fails. Examples: comparing calendar days instead of timestamps changes 17 of the 36 sprints. A flipped breach comparison turns 20.4% into 79.6%. Dropping one landed page fails the counts. Without the hooks, 19 of the 30 hook cases fail ([workflow.md](docs/workflow.md#testing-the-hooks)).
+- **Sabotage tests.** 35 `test_sabotage_*` functions break one thing on purpose and assert that the right check fails. Examples: comparing calendar days instead of timestamps changes 17 of the 36 sprints. A flipped breach comparison turns 20.4% into 79.6%. Dropping one landed page fails the counts. Without the hooks, 19 of the 30 hook cases fail ([workflow.md](docs/workflow.md#testing-the-hooks)).
+- **A reconciliation you can run and see.** `scripts/reconcile.py` compares the warehouse with the answer key for all 36 sprints, prints one line per team and `36 of 36 sprints reconciled`, and names any sprint and value that differs ([D-049](docs/decisions.md#d-049-the-sprint-reconciliation-is-also-a-command-outside-the-pipeline)).
 - **Idempotent and atomic loading.**
   - Extraction writes to a scratch directory and replaces `landing/` only after a successful run. A rerun is byte-identical ([01-extraction.md](docs/etl/01-extraction.md)).
   - Staging loads in one transaction (`TRUNCATE` then `COPY`). A failed run leaves the previous rows exactly as they were, and dbt views on staging survive a reload. Tests cover both ([D-022](docs/decisions.md#d-022-staging-reloads-by-truncate-and-copy-drop-and-recreate-only-on---rebuild)).
@@ -99,10 +100,10 @@ What makes the numbers trustworthy, with the evidence for each.
 - **Data tests in dbt.** 229 data tests: unique, not null, relationships, accepted values, row counts, and 12 singular tests. For example: every transition falls in exactly one sprint window, and every breach-rate rollup equals the sum of its parts ([`dbt/tests/`](dbt/tests/)).
 - **Runtime completeness checks.** Separate from the tests: after each stage of a real run, [`pipeline/completeness.py`](pipeline/completeness.py) compares counts with the stage before (manifest, landed files, staging, marts, `rpt_` tables). A lost row stops the run with exit 3 and a message naming the stage and both counts ([D-044](docs/decisions.md#d-044-the-completeness-check-is-its-own-module-and-compares-counts-between-adjacent-stages)).
 - **Git hooks.** `commit-msg` enforces Conventional Commits. `pre-commit` refuses commits on `main`, and refuses code changes under `ingestion/`, `pipeline/`, `warehouse/` or `dbt/` without a change under `docs/`. [`scripts/test_hooks.sh`](scripts/test_hooks.sh) runs 30 cases in a throwaway repository ([workflow.md](docs/workflow.md#hooks)).
-- **Decision log.** 48 recorded decisions (D-001 to D-048), each with its context, the options considered and why they lost ([decisions.md](docs/decisions.md)).
+- **Decision log.** 49 recorded decisions (D-001 to D-049), each with its context, the options considered and why they lost ([decisions.md](docs/decisions.md)).
 - **No secrets in the repository.** Every credential comes from the environment through `--env-file .env`. Only [`.env.example`](.env.example), with placeholders, is tracked.
 
-**Test counts** (run on 2026-11-06): `pytest` 140 passed, 0 skipped (extraction 18, staging 33, reconciliation 10, dbt 19, metrics 26, mock API verification 4, pipeline 30), in both normal and reverse order. `dbt build` PASS=254 (8 views, 17 tables, 229 data tests). Hook tests 30 passed. The mock API's two verification scripts cover its 48 documented claims ([mock-api.md](docs/mock-api.md#7-verification-status)).
+**Test counts** (run on 2026-12-09): `pytest` 143 passed, 0 skipped (extraction 18, staging 33, staging reconciliation 10, dbt 19, metrics 26, reconcile command 3, mock API verification 4, pipeline 30). `dbt build` PASS=254 (8 views, 17 tables, 229 data tests). Hook tests 30 passed. The mock API's two verification scripts cover its 48 documented claims ([mock-api.md](docs/mock-api.md#7-verification-status)).
 
 ## Skills demonstrated
 
@@ -146,13 +147,16 @@ uv run --env-file .env python scripts/check_warehouse.py
 #    It starts and stops the mock API itself.
 uv run --env-file .env python -m pipeline.run
 
-# 5. Run the full test suite (Postgres tests use their own schemas and databases)
+# 5. Show that the sprint figures equal the answer key (read only)
+uv run --env-file .env python scripts/reconcile.py
+
+# 6. Run the full test suite (Postgres tests use their own schemas and databases)
 uv run --env-file .env python -m pytest -rs
 ```
 
 Exit codes: 0 success, 1 a stage failed, 2 a precondition failed and nothing was written, 3 a completeness check failed, 130 interrupted with Ctrl-C, 143 terminated with SIGTERM. The run prints the host, port and database it will modify before it writes anything. The [clean-run guide](docs/clean-run.md) has the full walk-through, and [05-pipeline.md](docs/etl/05-pipeline.md#schema-or-contract) says what a failed run leaves behind.
 
-For a quick check with no database, `uv run python -m pytest -m "not postgres"` runs 57 tests in about 25 seconds. It is not a substitute for the full suite.
+For a quick check with no database, `uv run python -m pytest -m "not postgres"` runs 58 tests in about 25 seconds. It is not a substitute for the full suite.
 
 **How long it takes.** Measured from a fresh clone and an empty database, with the Docker image and the uv cache already downloaded: steps 1 to 4 take about 25 seconds (`dbt build` is about 13 of them). The test suite took 5 min 39 s, measured after step 5.2 on this project's development machine (16 logical cores, 15 GB of memory, WSL2). These times depend on the machine. A first run also downloads the Postgres image and the Python packages.
 
@@ -164,7 +168,8 @@ For a quick check with no database, `uv run python -m pytest -m "not postgres"` 
   - `landing/` holds 578 pages (530 of them changelogs) plus `manifest.json`.
   - `staging` holds 3 teams, 12 users, 3 boards, 36 sprints, 36 capacity rows, 530 issues, 1,488 status transitions and 320 sprint memberships.
   - `dbt build`, inside it, ends with `PASS=254 WARN=0 ERROR=0`.
-- `pytest -rs` ends with `140 passed`, and no test is skipped.
+- `reconcile.py` ends with `36 of 36 sprints reconciled`.
+- `pytest -rs` ends with `143 passed`, and no test is skipped.
 
 </details>
 
@@ -213,7 +218,7 @@ docker compose --env-file .env -f warehouse/docker-compose.yml down
 ```
 .
 ├── simulator/          SimPy simulation and the sprint report answer key (sprint_report.py)
-├── scripts/            generate_raw_data.py, check_warehouse.py, test_hooks.sh
+├── scripts/            generate_raw_data.py, check_warehouse.py, reconcile.py, test_hooks.sh
 ├── mock_api/           FastAPI app: Jira-shaped endpoints plus /capacity, and two verify scripts
 ├── ingestion/          client.py and extract.py (to landing/), parse.py and load_staging.py (to staging)
 ├── pipeline/           one-command run, mock API subprocess, runtime completeness checks
@@ -236,11 +241,12 @@ Generated and gitignored: `raw_data/` (ground truth), `landing/` (raw API pages)
 
 - **Project and process**
   - [stack.md](docs/stack.md): tool choices, why, and what is deferred
-  - [decisions.md](docs/decisions.md): the decision log, D-001 to D-048
+  - [decisions.md](docs/decisions.md): the decision log, D-001 to D-049
   - [decision-log.md](docs/decision-log.md): the early narrative record, superseded by decisions.md and kept for history
   - [workflow.md](docs/workflow.md): branches, gates, commit format, hooks, permissions
   - [etl-plan.md](docs/etl-plan.md): every planned commit, with its gate
   - [clean-run.md](docs/clean-run.md): from a fresh clone to every documented count
+  - [demo.md](docs/demo.md): a five-minute demo, with expected output and what to do if a command fails
   - [pipeline-walkthrough.md](docs/pipeline-walkthrough.md): how data flows, file by file, and what the Power BI report reads
 - **Data and contracts**
   - [domain-model.md](docs/domain-model.md): entities, sprint metric definitions, deadline rule, calibration, v1 limitations

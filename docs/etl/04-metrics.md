@@ -137,6 +137,32 @@ Step 4.3 added 65 tests, for 226 in the project:
 | `test_no_raw_timestamp_falls_in_the_first_millisecond_after_a_sprint_boundary` | The millisecond check above: 0 values for each of the three kinds. |
 | `test_sabotage_a_value_half_a_millisecond_after_a_boundary_is_caught` | **Sabotage:** a scope add 0.5 ms after a sprint start is caught by the check, and flooring it would flip it to committed. |
 
+### The reconciliation as a command (`scripts/reconcile.py`)
+
+The same comparison, to run and show ([D-049](../decisions.md#d-049-the-sprint-reconciliation-is-also-a-command-outside-the-pipeline)):
+
+```bash
+uv run --env-file .env python scripts/reconcile.py
+```
+
+It reads `marts.rpt_sprint_metrics` over a read-only connection, runs `compute_sprint_report` on `raw_data/`, compares the six values per sprint, prints one line per team and ends with `36 of 36 sprints reconciled`.
+
+| Exit | Meaning |
+|---|---|
+| 0 | every sprint matches |
+| 1 | at least one differs: a `MISMATCH` line names the sprint, the value, and the expected and actual figures. A sprint that is missing, unknown or duplicated is reported too |
+| 2 | it could not compare: a missing `POSTGRES_*` variable, no database, no table, or no `raw_data/` |
+
+`--schema` picks another schema, and `AAP_RAW_DATA_DIR` another ground truth, as for the mock API. `pipeline.run` does not call it.
+
+`tests/test_reconcile.py` (3 tests) runs it as a real process:
+
+| Test | What it proves |
+|---|---|
+| `test_every_sprint_reconciles_with_the_answer_key` | Exit 0, 12 of 12 per team, 36 of 36, and the password is not printed. |
+| `test_sabotage_a_changed_value_fails_the_reconcile_script` | **Sabotage,** in the throwaway schema `marts_test`: one `completed_points` raised by 1 gives exit 1, naming PHX Sprint 3, the value and both figures, with 35 of 36. Then the row removed: reported as missing. |
+| `test_reconcile_without_a_database_exits_2_and_says_why` | Without the variables it exits 2 and claims no result. |
+
 ### Business questions against `raw_data/` (pytest, step 4.2)
 
 Same file. The expected side is plain Python on `raw_data/*.json`, without the answer key or any pipeline code. Details and sabotage cases are on each question's page.

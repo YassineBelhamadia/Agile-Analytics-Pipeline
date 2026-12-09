@@ -34,7 +34,10 @@ docker compose --env-file .env -f warehouse/docker-compose.yml up -d --wait
 # 4. Run the whole pipeline
 uv run --env-file .env python -m pipeline.run
 
-# 5. Run the full test suite (Postgres tests use their own schemas and databases)
+# 5. Show that the sprint figures equal the answer key (read only)
+uv run --env-file .env python scripts/reconcile.py
+
+# 6. Run the full test suite (Postgres tests use their own schemas and databases)
 uv run --env-file .env python -m pytest -rs
 ```
 
@@ -53,7 +56,8 @@ The pipeline starts and stops the mock API itself. Its exit codes and what a fai
 | `marts`: facts | `fct_status_transitions` 1,488, `fct_sprint_membership` 320, `fct_capacity` 36 |
 | `marts`: `rpt_` tables (10) | `rpt_sprint_metrics` 36, `rpt_data_as_of` 1, `rpt_q1_velocity` 36, `rpt_q2_velocity_vs_capacity` 36, `rpt_q3_deadline_outcomes` 320, `rpt_q3_breach_rate` 48 (18 detail, 30 rollup), `rpt_q4_status_stays` 1,988, `rpt_q4_time_in_status` 16 (12 detail, 4 rollup), `rpt_q5_bug_to_story_ratio` 39, `rpt_q6_team_portfolio` 3 |
 | Headline figures | sprints hit: Phoenix 5, Nomad 6, Atlas 9. Breach rate, resolved only: Story 20.4%, Task 28.9%, Bug 38.8% |
-| `pytest -rs` | 140 passed, 0 skipped |
+| `scripts/reconcile.py` | `36 of 36 sprints reconciled` |
+| `pytest -rs` | 143 passed, 0 skipped |
 
 ## How long it takes
 

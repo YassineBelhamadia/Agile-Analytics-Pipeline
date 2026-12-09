@@ -881,3 +881,23 @@ The narrative record of the early project decisions, with the full argument for 
   - The target line is printed only once Postgres answers. If the connection fails, the exit 2 message names the host and port instead.
   - The handler is installed in `main`, so a signal during Python's start-up, before anything is running, still ends the process at once.
 - **Source:** `pipeline/run.py`; `tests/test_pipeline.py`; [`etl/05-pipeline.md`](etl/05-pipeline.md#schema-or-contract).
+
+## D-049: The sprint reconciliation is also a command, outside the pipeline
+
+- **Date:** 2026-12-09
+- **Decision:**
+  - `scripts/reconcile.py` compares `marts.rpt_sprint_metrics` with `compute_sprint_report` on `raw_data/`, for the six values per sprint that `tests/test_metrics.py` compares. It prints one line per team and the number of sprints reconciled, over a read-only connection.
+  - It exits 0 when all match, 1 on any difference, naming the sprint, the value and both figures, and 2 when it could not compare.
+  - `pipeline.run` does not call it.
+- **Context:** the proof that the warehouse equals the answer key existed only inside pytest, where a passing run shows nothing. The dashboard states "36 of 36 reconciled" as typed text.
+- **Options considered:**
+  - **Leave it in pytest only.** Nothing to show, and no way to check a warehouse that a real run built: the tests build their own.
+  - **Run it inside `pipeline.run`.** It would make the pipeline read the simulator's ground truth, which a real source system would not offer, and turn the count-only runtime checks into value checks ([D-044](#d-044-the-completeness-check-is-its-own-module-and-compares-counts-between-adjacent-stages)).
+  - **A dbt test.** dbt can't read `raw_data/` or run the answer key.
+  - **A separate command** (chosen).
+- **Why:** it checks the real warehouse, shows its result, and leaves the pipeline's contract alone.
+- **Consequences:**
+  - The matching rule now exists twice, in the script and in `tests/test_metrics.py`. Both call the same answer key, and the script's sabotage test proves it can fail.
+  - It only means something on simulated data: with a real Jira there would be no answer key.
+- **Source:** `scripts/reconcile.py`, `tests/test_reconcile.py`; [`demo.md`](demo.md).
+
