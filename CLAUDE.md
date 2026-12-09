@@ -95,6 +95,7 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 - Tests: `uv run --env-file .env python -m pytest -rs` (Postgres tests skip without `POSTGRES_*`; gates need 0 skipped; `--reverse` runs them backwards)
 - Fast subset, no database, not a gate: `uv run python -m pytest -m "not postgres"`. Only read-only tests may use `built_warehouse` (D-045).
 - Hooks: `sh scripts/test_hooks.sh`; enable once per clone (Yassine only): `git config core.hooksPath .githooks`
+- Journey PDF (reportlab one-off, not a dependency): `uv run --with reportlab==5.1.3 python scripts/build_journey_pdf.py` (docs/journey/)
 
 ## Working rules
 - Commit only on a feature branch (`feat/etl-session-N`, or the one a task names), one commit per `docs/etl-plan.md` step,

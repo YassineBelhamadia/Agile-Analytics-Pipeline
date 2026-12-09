@@ -218,7 +218,7 @@ docker compose --env-file .env -f warehouse/docker-compose.yml down
 ```
 .
 ├── simulator/          simulation SimPy et corrigé du rapport de sprint (sprint_report.py)
-├── scripts/            generate_raw_data.py, check_warehouse.py, reconcile.py, test_hooks.sh
+├── scripts/            generate_raw_data.py, check_warehouse.py, reconcile.py, test_hooks.sh, build_journey_pdf.py
 ├── mock_api/           application FastAPI : endpoints au format Jira plus /capacity, et deux scripts de vérification
 ├── ingestion/          client.py et extract.py (vers landing/), parse.py et load_staging.py (vers staging)
 ├── pipeline/           exécution en une commande, API simulée en sous-processus, contrôles d'exhaustivité
@@ -250,6 +250,7 @@ La documentation détaillée est en anglais.
   - [clean-run.md](docs/clean-run.md) : d'un clone neuf à chaque nombre documenté
   - [demo.md](docs/demo.md) : une démonstration de cinq minutes, avec les sorties attendues et la conduite à tenir en cas d'échec
   - [pipeline-walkthrough.md](docs/pipeline-walkthrough.md) : le parcours des données, fichier par fichier, et ce que lit le rapport Power BI
+  - [aap-journey.pdf](docs/journey/aap-journey.pdf) : pourquoi le projet est construit ainsi et comment il en est arrivé là, un rapport écrit à partir des archives du dépôt (source [aap-journey.md](docs/journey/aap-journey.md), produit par `scripts/build_journey_pdf.py`)
 - **Données et contrats**
   - [domain-model.md](docs/domain-model.md) : entités, définitions des métriques de sprint, règle d'échéance, calibration, limites de la v1
   - [mock-api.md](docs/mock-api.md) : endpoints, pagination, JQL, erreurs, ce qui est confirmé ou supposé

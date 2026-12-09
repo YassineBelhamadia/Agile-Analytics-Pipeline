@@ -6,11 +6,11 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
 
 | Block | Status | Commit |
 |---|---|---|
-| 1. The repo tells the truth | done | this commit |
-| 2. Visible reconciliation | done | this commit |
-| 3. Honest limits, robust test | done | this commit |
-| 4. Journey PDF | not started | |
-| 5. CI (step 5.4, optional) | not started | |
+| 1. The repo tells the truth | done | `8083364` |
+| 2. Visible reconciliation | done | `0e856e7` |
+| 3. Honest limits, robust test | done | `551112c` |
+| 4. Journey PDF | done | this commit |
+| 5. CI (step 5.4, optional) | in progress: workflow written, local gate pending | |
 
 ## Check results
 
@@ -40,6 +40,52 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
   - To Do: 320 completed first stays, median 912.5 h; 99.3% of the time passes before the issue joins its first sprint (median 906.1 h).
 - Links: 48 checked in the new pages, 0 broken.
 
+**Block 4** (2026-12-09)
+- Build command, from the repo root, no arguments: `uv run --with reportlab==5.1.3 python scripts/build_journey_pdf.py`. Prints `Wrote docs/journey/aap-journey.pdf: 16 pages`. reportlab is a one-off (`--with`); `pyproject.toml` and `uv.lock` unchanged.
+- **16 pages** (A4): title page, contents with page numbers, 7 sections, appendix. Page numbers in the footer of every page but the title page. PDF outline (bookmarks) for every section.
+- Deterministic: built twice, same MD5 (`b9d650e65f9bb97995bc565cd864b5b4`). reportlab's invariant mode fixes the dates (metadata shows 2000-01-01).
+- Every page rendered to PNG with PyMuPDF (`uv run --no-project --with pymupdf`, in the scratchpad; `pdftoppm` is not installed) and looked at, plus a 170 dpi close-up of the diagram. After three builds: no cut-off table or diagram, no raw Markdown, no blank page, accents correct.
+- Text extraction (PyMuPDF): `Université`, `Faculté`, `×`, `−`, `±`, `–` present; no `**`, no backticks, no `|---`, no `##`, no `[TOC]`, no `pagebreak`; the word "Claude" appears nowhere in the PDF text or the Markdown.
+- Diagram: drawn by the script as vector graphics (Graphviz is not installed), following the README's Mermaid flowchart; dashed lines for the independent checks.
+- Appendix: 49 entries found in `docs/decisions.md` (`grep -c '^## D-0'`), D-001 to D-049. A script compared the appendix's 49 dates with the first date of each entry: 0 differences.
+- Relative links in `aap-journey.md`: 2, both resolve. Links added to the READMEs (`docs/journey/aap-journey.pdf`, `docs/journey/aap-journey.md`) resolve.
+- `CLAUDE.md`: 123 lines.
+
+Spot checks (claim in the report, source, result):
+
+| # | Claim | Source checked | Result |
+|---|---|---|---|
+| 1 | 49 decisions, D-001 to D-049 | `grep -c '^## D-0' docs/decisions.md`; scripted date comparison of all 49 appendix rows | 49; 0 date differences |
+| 2 | 143 pytest tests | `uv run python -m pytest --collect-only -q` (collection only, no database) | `143 tests collected` |
+| 3 | 229 dbt data tests | `dbt ls --resource-type test` with target and log paths in the scratchpad (parses the project, no connection) | 229 tests listed |
+| 4 | Seed 22 gives 3 teams, 12 users, 36 sprints, 530 issues, 1,488 transitions, 320 memberships, 36 capacity rows; 320 issues with a due date, 210 without | `simulator/clock.py:33` (`SEED = 22`); `len()` of each file in `raw_data/` | all equal |
+| 5 | Breach, resolved only: Story 20.4%, Task 28.9%, Bug 38.8% | Recomputed from `raw_data/issues.json` (resolution day > due date) | 31/152, 22/76, 33/85: 20.4, 28.9, 38.8 |
+| 6 | The calendar-day rule changes 17 of the 36 sprints | `tests/test_metrics.py:57` (`CALENDAR_DAY_MISMATCHES = 17`); `docs/etl/04-metrics.md`, gate run 4.1 (PHX 8, ATL 5, NMD 4) | confirmed |
+| 7 | 65 issues and 343 points finish after their sprint | `tests/test_metrics.py:308-311`, assertion `(343, 65)` | confirmed |
+| 8 | Final crf 0.35 / 0.29 / 0.22 (Phoenix, Nomad, Atlas) | `simulator/personalities.py` lines 98 (PHX), 172 (NMD), 135 (ATL) | confirmed |
+| 9 | Commit `9170e54`, 2026-10-11, fixed the sprint report; `256cc1f` changed SEED 11 to 22 | `git show -s 9170e54`; `git show 256cc1f` body (`SEED 11 -> 22`) | confirmed |
+| 10 | D-001 dated 2026-09-17 = the decision-log commit; D-049 dated 2026-12-09; 58 commits from 2026-09-16 to 2026-12-09 | `docs/decisions.md`; `git show -s 03e7a39` (2026-09-17); `git log --oneline \| wc -l` | confirmed |
+
+"Not recorded" gaps listed in the report (section 7):
+- why SimPy (option A) was chosen over B after the log leaned toward B (D-002);
+- the alternatives weighed for each locked stack tool (D-005);
+- the options and reason for the fixed status IDs (D-013) and the options for the due-date rule (D-015);
+- any alternative to ground truth vs. views (D-004);
+- why landing is files rather than `jsonb` (D-018), and why staging has no foreign keys beyond "dbt tests check relationships" (D-019);
+- the end of the early decision log's section 7, cut off in the commit that added it;
+- a commit of its own for calibration pass 1 (its figures exist only in the domain model text written with pass 2);
+- why seed 11 was the first seed, and where the calibration target bands come from;
+- the first version of the dashboard, and why it was rebuilt;
+- time spent per session, and the project's target date ("to be set");
+- the cause of the slow machine and of the SIGTERM test failure seen once in a review sandbox.
+
+**Block 4, checked by the lead** (2026-12-09)
+- The block was delegated to one Opus subagent, which did not commit. The lead rebuilt the PDF with `uv run --with reportlab==5.1.3 python scripts/build_journey_pdf.py`: 16 pages, same MD5 as the agent's build (`b9d650e65f9bb97995bc565cd864b5b4`), so the build is reproducible.
+- Text scan of the PDF: 0 mentions of an AI tool, 0 raw Markdown leftovers, accents correct (Université, Faculté, ×), 31 bookmarks, table of contents with page numbers.
+- All 16 pages rendered to PNG and looked at by the lead: nothing cut off. Pages 8 and 14 are mostly white space because every top-level section starts on a new page.
+- Ten claims re-checked by the lead against their sources (separate from the agent's ten): 58 commits at `551112c` from 2026-09-16 to 2026-12-09; hashes and dates `03e7a39` (2026-09-17), `9170e54` (2026-10-11), `256cc1f` (2026-10-11), `bf54cff` (2026-10-16), `7484e56` (2026-09-22); personality crf values 0.35 / 0.22 / 0.29 in `simulator/personalities.py`; 4 pipeline sabotage tests that expect exit 3; Atlas scope added 90 on 139 committed points (65%) from `rpt_sprint_metrics`; 65 issues, 343 points, 28.1% finishing after their sprint (`rpt_q1_velocity`); sprint hits 5 / 6 / 9; "byte for byte" seed reproduction stated in `domain-model.md`; D-001 dated 2026-09-17 and D-025 dated 2026-10-30; Nomad PTO share 10.3% (`rpt_q6_team_portfolio`). All match.
+- The agent's own ten spot checks and its "not recorded" list are in the sections below.
+
 ## Decisions taken
 
 - `reconcile.py` exits 2 when it cannot compare (not 1), so "no database" is never read as a mismatch. Same convention as `pipeline.run` (D-046).
@@ -48,6 +94,10 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
 
 - The shell holds no `POSTGRES_*` or `AAP_*` variable, so `--env-file .env` reaches the real warehouse on port 5433. Postgres was already up at the start.
 
+- Block 4: reportlab with a small Markdown parser of my own, rather than a Markdown library or WeasyPrint: it works offline from the uv cache, needs no system library, and draws the diagram as vector graphics. The supported subset is documented at the top of `scripts/build_journey_pdf.py`. reportlab is pinned in the command (`==5.1.3`) so the build stays reproducible.
+- Block 4: the report names no AI tool and does not name the project-context file by its file name (it contains the word the hooks reject); it says "a standing project-context file".
+- Block 4: decisions that the repo records as mine (reviews, choices at session start) are written as "I chose" / "I confirmed"; the building work is written without claiming who typed it.
+
 ## Problems met
 
 - The machine was about 8 times slower than in earlier sessions (a 20-million-step Python loop took 9.6 s; plugged in, idle, normal reported clock). Timings from this run are not comparable with earlier ones, and no public timing was replaced with them.
@@ -55,6 +105,9 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
 - A command containing `git config` (reading `core.hooksPath`) was refused by the permission rules. It was not retried another way. Only the hook test script was rerun.
 
 - Q3 and README wording: added "partly because it gets about half the time before its due date" to the Q3 headline row of both READMEs.
+
+- Block 4: the first build put the "1.3 Architecture" heading alone at the bottom of page 3, left a near-empty page after a split table, and a blank page after a full page. Fixed by keeping the heading with the diagram, removing one page break, and using a page break that is skipped at the top of a page. No other problem; the PyPI downloads (`reportlab`, `pymupdf`) worked.
+- Block 4: an untracked `.github/` directory was already in the working tree when block 4 started. It is not from block 4 and was left untouched.
 
 ## Noticed, not changed (outside the task)
 
@@ -69,10 +122,14 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
 - Also fixed, though not listed: both READMEs still said "18 of the 28 hook cases fail" without the hooks. Rerun: 30 pass with the hooks, 19 fail without.
 - Added `pipeline-walkthrough.md` to the documentation list of both READMEs, so the new dashboard row has a page to point to.
 
+- Block 4: "first person singular" is Yassine. Dates are commit dates or `decisions.md` dates only. Section titles give date ranges from `git log`.
+- Block 4: the report says 16 pages nowhere in its own text, and the README lines do not give a page count, so a rebuild with a different length does not make them wrong.
+- Block 4: the reconcile output quoted in the report is the one recorded in `docs/demo.md`; the warehouse was not queried for this block.
+
 ## Uncommitted changes
 
-None after the block 3 commit.
+None after the block 4 commit except `.github/workflows/ci.yml` (block 5, new, not yet gated).
 
 ## Next step
 
-Block 4: delegate the journey PDF to one Opus subagent, check its gate myself, commit.
+Block 5: run the CI gate locally (the exact workflow commands, with the CI environment variables, against a throwaway `postgres:18.6` container with no named volume), update the docs, add the badge to both READMEs, commit `ci: add GitHub Actions workflow with a Postgres service container`. Then add CI to the journey text, rebuild the PDF, commit `docs: add CI to the journey report`.
