@@ -160,6 +160,7 @@ Measured on 2026-11-06 on one machine (WSL2, Postgres in Docker). The times depe
 | Full suite, after the SIGTERM fix ([D-048](../decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)) | 140 | 140 passed, 0 skipped | 319.74 s (5 min 20 s) |
 | Full suite after the SIGTERM fix, reverse order | 140 | 140 passed, 0 skipped | 320.98 s (5 min 21 s) |
 | Full suite after the reconcile command (2026-12-09, same machine running about 8 times slower) | 143 | 143 passed, 0 skipped | 2860.46 s (47 min 40 s) |
+| Full suite, reverse order, session time zone Africa/Casablanca (2026-12-09, same slow machine) | 143 | 143 passed, 0 skipped | 2799.98 s (46 min 40 s) |
 | Fast subset after the SIGTERM fix, no `POSTGRES_*` set | 57 | 57 passed, 83 deselected | 24.1 s |
 
 ### Hooks

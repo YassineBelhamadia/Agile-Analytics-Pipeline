@@ -171,3 +171,41 @@ Power BI Desktop, already open. Do not press Refresh during the demo: the refres
 | About the data | Why should I trust these numbers? | definitions, checks, limits |
 
 **If it does not open.** Use the screenshots.
+
+## Limits to say out loud
+
+Say these before someone asks. The report's headline sentences are typed text and some are stronger than the data: the last column is what to add when one is on screen.
+
+| Limit | Detail | When the report says |
+|---|---|---|
+| **The data is simulated** | No real company Jira was available ([D-001](decisions.md#d-001-synthetic-data-from-a-simulator-not-a-public-jira-instance)). The pipeline is real; the teams are not. | any finding about a team |
+| **Team differences come from the simulator's team parameters** | Pace, bug share, rework, PTO and how boldly each team commits are set in `simulator/personalities.py`. The pipeline finds them again; it does not discover anything about people. | "each struggles for a different reason" |
+| **SEED=22 was chosen as a typical run** | Of seeds 1 to 100, it is the closest to the 60-seed averages among those where the intended order holds: hit rates 42% / 50% / 75% against averages of 43% / 53% / 73% (`simulator/clock.py`). Another seed gives other figures, sometimes in another order. | any hit rate |
+| **Points are not comparable between teams** | A point costs 3.5 to 6 hours of work depending on the team. Points compare a team with itself over time. | "twice Atlas's output per person" |
+| **To Do time is mostly backlog wait** | For issues that reached a sprint, 99.3% of the first To Do stay passed before they joined it (median 912.5 hours, about 38 days). It is queue time before planning, not a team sitting on work. | "waits ~38 days before anyone starts it" |
+| **The late-rate gap is partly built in** | Added work is given about half the working days (4.0 against 7.8) and takes about the same (5.4 against 5.5), because the due date is tied to the sprint's end. For Nomad the gap is small: about 35% against 29% ([Q3](metrics/q3-breach-rate.md#how-much-of-the-committed-vs-scope-added-gap-is-built-in)). | "2.8x more than committed work" |
+| **Nomad's bug trend is weak** | The cumulative ratio goes 0.43, up to 0.89 at Sprint 8, back to 0.79. A single sprint holds 4 to 6 Stories ([Q5](metrics/q5-bug-to-story.md#what-can-and-cant-be-said-about-nomads-rise)). | "bugs per story almost doubled" |
+
+The query behind the 99.3%:
+
+```sql
+-- First To Do stay of each issue that left To Do: how much of it passed before the issue joined its first sprint.
+with joined as (
+    select distinct on (issue_id) issue_id, added_at
+    from marts.fct_sprint_membership
+    order by issue_id, added_at, sprint_id
+),
+first_stay as (
+    select s.duration_hours as total,
+           greatest(extract(epoch from j.added_at - s.entered_at) / 3600, 0) as before_sprint
+    from marts.rpt_q4_status_stays s
+    join joined j using (issue_id)
+    where s.stay_number = 0 and s.status_name = 'To Do' and s.stay_kind = 'completed'
+)
+select count(*) as stays,
+       round(percentile_cont(0.5) within group (order by total)::numeric, 1)         as median_to_do_hours,
+       round(percentile_cont(0.5) within group (order by before_sprint)::numeric, 1) as median_before_sprint_hours,
+       round((100 * sum(before_sprint) / sum(total))::numeric, 1)                    as pct_of_to_do_time_before_sprint
+from first_stay;
+```
+
