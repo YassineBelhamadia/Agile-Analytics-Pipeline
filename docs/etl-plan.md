@@ -25,7 +25,7 @@ Rules for this file:
 | 5.1 | 5 | `feat(pipeline): add one-command pipeline run with completeness checks` | done |
 | 5.2 | 5 | `test(pipeline): add pytest wrappers for the mock API verify scripts` | done |
 | 5.3 | 5 | `feat(metrics): flag rollup rows in breach rate and time in status` | done |
-| 5.4 | after 5 | `ci: add GitHub Actions workflow with a Postgres service container` | planned, separate branch |
+| 5.4 | v1 hardening | `ci: add GitHub Actions workflow with a Postgres service container` | committed on `feat/v1-hardening`, GitHub run pending |
 | 5.5 | 5 | `docs: finalize pipeline documentation and clean-run guide` | done |
 
 ---
@@ -618,13 +618,13 @@ feat(metrics): flag rollup rows in breach rate and time in status
 Adds is_rollup to rpt_q3_breach_rate and rpt_q4_time_in_status, so a BI tool can keep totals out of its sums, with a test that it matches the rollup labels.
 ```
 
-### Step 5.4: GitHub Actions CI (planned, separate branch)
+### Step 5.4: GitHub Actions CI
 
-**Not part of the Session 5 branch.** Moved at session start (2026-11-06) to its own branch, to run afterwards. Until then the repo has everything else: the one-command run, the full suite with its fast subset, and the clean-run acceptance done by hand and recorded in [`etl/05-pipeline.md`](etl/05-pipeline.md#clean-run-acceptance). The README status tables say "planned, separate branch", and nothing runs the tests on push. A run cancelled with SIGTERM stops the mock API and exits 143 ([D-048](decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)).
+**Moved out of Session 5 on 2026-11-06, done in the v1 hardening run on 2026-12-09** (block 5, on `feat/v1-hardening`). The workflow is committed and its commands pass locally. It has **not run on GitHub yet**: Claude Code never pushes, so Yassine does. The README badge shows "no status" until the first run. A run cancelled with SIGTERM stops the mock API and exits 143 ([D-048](decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)).
 
 - **Goal.** Every push and pull request runs the test suite against a Postgres service container, with the same commands as a local run.
 - **Scope.** One workflow: check out, install uv and `uv sync`, `uv run python scripts/generate_raw_data.py`, the mock API's verify scripts, then the suite D-045 chooses for CI, with a `postgres:18.6` service container (the same image as [`warehouse/docker-compose.yml`](../warehouse/docker-compose.yml)) and `POSTGRES_*` and `AAP_API_*` set in the job's environment. No secret: the credentials are throwaway values that exist only in the job. Action versions are pinned to exact releases, chosen at step start.
-- **Expected files.** `.github/workflows/ci.yml` (new); `docs/etl/05-pipeline.md`, `docs/stack.md` (CI is now in use), `docs/decisions.md` (D-045 consequence, if CI changes it), this file.
+- **Expected files.** `.github/workflows/ci.yml` (new); `docs/etl/05-pipeline.md`, `docs/stack.md` (CI is now in use), `docs/decisions.md` (D-045 consequence, if CI changes it), this file, both READMEs (badge and status), `CLAUDE.md`.
 - **Gate.**
   - Locally: the workflow file parses, and every command it runs has passed locally with the same environment variables.
   - **On GitHub, which needs Yassine:** Claude Code never pushes. Yassine pushes the branch; the run must be green and show 0 skipped tests.
@@ -638,6 +638,9 @@ ci: add GitHub Actions workflow with a Postgres service container
 
 Runs the test suite on every push and pull request against a postgres:18.6 service container, with the same commands as a local run.
 ```
+
+- **Result (2026-12-09).** Local gate: the workflow's own commands, run in a fresh clone of the branch (no `raw_data/`, `landing/`, `.env` or virtual environment), with the workflow's environment variables, against a throwaway `postgres:18.6` container on port 5436 instead of 5432. `uv sync`, `generate_raw_data.py` and both verify scripts passed (`ALL CHECKS PASSED`, `ALL APP CHECKS PASSED`), and the suite gave 143 passed, 0 skipped in 2,622.95 s (the machine was running about 8 times slower than usual). The whole script took 2,699 s and exited 0.
+- **What Yassine checks on GitHub.** After pushing the branch: the run is green and its log shows `143 passed` with no `SKIPPED` line; then a throwaway branch that breaks one assertion makes the run red on that test, and is deleted afterwards without merging.
 
 ### Step 5.5: final documentation and the clean-run acceptance
 
@@ -681,7 +684,7 @@ The internship ends mid-November, taken here as Friday 2026-11-13: 9 working day
 | 5.3 | `is_rollup` on the two rollup tables | 0.5 | 2026-11-06 | keep |
 | 5.5 | Clean-run acceptance and final docs | 1 | 2026-11-09 | keep, shorten the polish |
 | **✂ cut line** | **Moved out of the session on 2026-11-06. Everything above is done.** | | | |
-| 5.4 | GitHub Actions CI, on its own branch (needs Yassine to push) | 1 | after Session 5 | cut first |
+| 5.4 | GitHub Actions CI (done in the v1 hardening run; Yassine pushes to see it run) | 1 | 2026-12-09 | cut first |
 | | Buffer (shared with the dashboard) | 3 | 2026-11-13 | |
 
 Total planned work: 4.75 days. Steps 5.1 to 5.3 and 5.5 were all finished on 2026-11-06, ahead of these targets, which leaves CI and the dashboard the rest of the time.
@@ -694,7 +697,7 @@ Step 5.5 is never cut, only shortened: the acceptance and the README numbers sta
 
 ## v1 hardening: get v1 ready to present
 
-Branch: `feat/v1-hardening`. Added on 2026-12-09 and run unattended, blocks in order. Block 5 is [step 5.4](#step-54-github-actions-ci-planned-separate-branch). Progress and results are in [`v1-hardening-state.md`](v1-hardening-state.md). This section takes more commits than the 4 of a session, one per block.
+Branch: `feat/v1-hardening`. Added on 2026-12-09 and run unattended, blocks in order. Block 5 is [step 5.4](#step-54-github-actions-ci). Progress and results are in [`v1-hardening-state.md`](v1-hardening-state.md). This section takes more commits than the 4 of a session, one per block.
 
 **If a gate fails twice** in this section: write the failure note in the state file, do not commit that work, set it aside with `git stash push -u`, and go on with what does not depend on it. This replaces "stop" for these blocks only.
 

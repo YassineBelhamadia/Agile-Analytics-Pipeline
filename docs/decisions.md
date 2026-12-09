@@ -809,7 +809,7 @@ The narrative record of the early project decisions, with the full argument for 
   - The suite is now 132 tests. Step 5.1 added 24 tests and about 90 s, which is why the time is close to the original 359 s.
   - The fast subset is 56 tests in about 25 s, with no database.
   - The build's pass/fail assertions moved from the tests into the fixture. If `dbt build` fails, all 11 tests error at once.
-  - CI, when it comes, should run the full suite: the reconciliation with `simulator/sprint_report.py` needs Postgres, and a subset would prove less than the README claims.
+  - CI runs the full suite (`.github/workflows/ci.yml`, added 2026-12-09): the reconciliation with `simulator/sprint_report.py` needs Postgres, and a subset would prove less than the README claims. The job also fails if any test is skipped, so a missing `POSTGRES_*` variable can't turn it green.
 - **Source:** `tests/conftest.py`, `tests/test_dbt.py` (`test_the_shared_warehouse_refuses_writes`).
 
 ## D-046: Exit codes by kind of failure, and each stage keeps its own guarantee

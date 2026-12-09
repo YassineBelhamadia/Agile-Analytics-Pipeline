@@ -1,6 +1,6 @@
 # 05. One-command pipeline
 
-Status: done (Session 5, [`../etl-plan.md`](../etl-plan.md)). CI is planned on its own branch.
+Status: done (Session 5, [`../etl-plan.md`](../etl-plan.md)). CI: the workflow is committed (v1 hardening run) and passes locally; its first run on GitHub is pending.
 
 ## Purpose
 
@@ -163,6 +163,15 @@ Measured on 2026-11-06 on one machine (WSL2, Postgres in Docker). The times depe
 | Full suite, reverse order, session time zone Africa/Casablanca (2026-12-09, same slow machine) | 143 | 143 passed, 0 skipped | 2799.98 s (46 min 40 s) |
 | Fast subset after the SIGTERM fix, no `POSTGRES_*` set | 57 | 57 passed, 83 deselected | 24.1 s |
 
+### CI
+
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on every push and pull request, on `ubuntu-24.04`, against a `postgres:18.6` service container (the image of `warehouse/docker-compose.yml`). Its commands are the local ones, in this order: `uv sync`, `scripts/generate_raw_data.py`, `mock_api.verify`, `mock_api.verify_app`, then `python -m pytest -rs -q`. The last step fails the job if the output has a `SKIPPED` line, because a green run with skipped Postgres tests would prove less than the README claims.
+
+- **No secret.** The `POSTGRES_*` and `AAP_API_*` values in the workflow are throwaway and exist only in the job.
+- **Pinned.** `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.3.3 (uv 0.13.6, as in the lock) are pinned to their commits, with the release in a comment. The setup-uv release was chosen because it had been out about six weeks when this was written.
+- **Checked locally.** The skip guard was run on a skipped test and exits 1. The commands ran in a fresh clone against a throwaway container: `uv sync`, `generate_raw_data.py` and both verify scripts passed (`ALL CHECKS PASSED`, `ALL APP CHECKS PASSED`), and the suite gave 143 passed, 0 skipped in 2,622.95 s (the machine was running about 8 times slower than usual). The whole script took 2,699 s and exited 0.
+- **Not checked.** The run on GitHub itself: the runner image, the cache, the timing, and that the service container is healthy before the first Postgres test. Yassine pushes the branch and reads the first run.
+
 ### Hooks
 
 `pipeline/` joined the pre-commit docs check: `sh scripts/test_hooks.sh` gives 30 passed. Without the hooks, 19 cases fail.
@@ -196,7 +205,7 @@ A first attempt on the same day is not part of this record. `POSTGRES_*` variabl
 
 ## Known limits
 
-- **CI is not in place yet.** Nothing runs the tests on push. GitHub Actions is planned on its own branch ([step 5.4](../etl-plan.md#step-54-github-actions-ci-planned-separate-branch)).
+- **CI has not run on GitHub yet.** The workflow was run locally, command by command, but nothing has pushed it: until the first run is green, the README badge shows "no status" ([step 5.4](../etl-plan.md#step-54-github-actions-ci)).
 - **SIGKILL can't be handled.** No process can catch it, so the `uvicorn` child would keep running and hold the port. The next run then stops with exit 2.
 - **Exported variables win over `.env`.** `uv run --env-file` and Compose both give the shell priority, so a stale `POSTGRES_PORT` selects another database ([`../clean-run.md`](../clean-run.md#prerequisites)). The target line shows which one, but the run does not stop to ask ([D-048](../decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)).
 - **A failed `dbt build` can leave `marts` mixed,** as the failure table says. Refresh the dashboard only after exit 0.

@@ -2,6 +2,8 @@
 
 [English version](README.md)
 
+[![CI](https://github.com/YassineBelhamadia/Agile-Analytics-Pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YassineBelhamadia/Agile-Analytics-Pipeline/actions/workflows/ci.yml)
+
 Un pipeline de données qui croise les données de livraison Jira avec les données de capacité de plusieurs équipes, et répond à six questions sur ce que chaque équipe livre au regard des personnes dont elle disposait réellement.
 
 ## En bref
@@ -274,7 +276,7 @@ La documentation détaillée est en anglais.
 | Exécution du pipeline en une commande, depuis une base vide, avec contrôles d'exhaustivité | terminé |
 | Enveloppes pytest pour les scripts de vérification | terminé |
 | Documentation finale du pipeline et guide d'exécution à partir de zéro | terminé |
-| CI sur GitHub Actions, avec un conteneur de service Postgres | prévu, branche séparée |
+| CI sur GitHub Actions, avec un conteneur de service Postgres | workflow écrit et exécuté en local ; premier passage sur GitHub à venir |
 | Tableau de bord Power BI, 5 pages | terminé |
 | Orchestration (Airflow ou équivalent) | reportée tant que la v1 ne tourne pas de bout en bout ([D-006](docs/decisions.md#d-006-orchestration-and-the-dbt-vs-plain-sql-write-up-are-deferred)) |
 
@@ -291,7 +293,7 @@ La documentation détaillée est en anglais.
 - **Les durées sont en heures calendaires,** nuits et week-ends compris. Il n'y a pas encore de dimension date.
 - **Rechargement complet uniquement.** L'extraction et le staging rechargent tout, les requêtes sont séquentielles, et toutes les pages déposées sont lues en mémoire.
 
-**Suite.** La CI sur sa propre branche ([etl-plan.md](docs/etl-plan.md#step-54-github-actions-ci-planned-separate-branch)). Pistes pour une v1.1 citées dans la documentation : le report du travail inachevé, une file d'attente tenant compte des priorités, des démarrages échelonnés en début de sprint.
+**Suite.** Pousser la branche et vérifier le premier passage de la CI sur GitHub ([etl-plan.md](docs/etl-plan.md#step-54-github-actions-ci)). Pistes pour une v1.1 citées dans la documentation : le report du travail inachevé, une file d'attente tenant compte des priorités, des démarrages échelonnés en début de sprint.
 
 ## À propos de l'auteur
 

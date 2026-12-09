@@ -25,7 +25,7 @@ defensible in an interview, including the options we rejected.
   `parse.py` + `load_staging.py` fill all 8 `staging` tables, reconciled with `raw_data/`. `tests/`: pytest, no server.
 - `pipeline/`: one-command run, mock API subprocess, runtime completeness checks (docs/etl/05-pipeline.md).
 - `warehouse/`: Postgres compose file. `dbt/`: `stg` views, `marts` star schema (natural keys) + `rpt_` metric tables (D-033).
-- `.githooks/` + `.claude/settings.json`: hooks, permissions. `dashboard/`: Power BI report, 5 pages (binary; no test reads it). `docs/`: source of truth.
+- `.githooks/` + `.claude/settings.json`: hooks, permissions. `.github/workflows/ci.yml`: CI, full suite, no skips. `dashboard/`: Power BI report, 5 pages (binary; no test reads it). `docs/`: source of truth.
 
 ## Stack (locked, do not redesign; reasons in `docs/stack.md`)
 - Python (simulation, extraction, parsing), uv, pytest, FastAPI + uvicorn (mock API).
@@ -115,7 +115,7 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 ## Current phase: v1 built, hardening before the presentation (steps and gates: `docs/etl-plan.md`)
 Sessions 0 to 5 are done and merged: pipeline, tests, docs, clean run, and the 5-page Power BI report.
 Now: "v1 hardening" on `feat/v1-hardening`; progress, results and next step in `docs/v1-hardening-state.md` (read it first).
-Next: CI (etl-plan step 5.4). Never cut the reconciliation against `sprint_report.py`.
+Next: Yassine pushes the branch and checks the first GitHub run of `.github/workflows/ci.yml` (etl-plan step 5.4). Never cut the reconciliation against `sprint_report.py`.
 
 ## Maintaining this file
 Update it whenever a decision, rule, command, phase or verification target changes, in the

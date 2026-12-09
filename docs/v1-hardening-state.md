@@ -10,7 +10,7 @@ Written as the run goes, so it can be resumed. Plan: [`etl-plan.md`](etl-plan.md
 | 2. Visible reconciliation | done | `0e856e7` |
 | 3. Honest limits, robust test | done | `551112c` |
 | 4. Journey PDF | done | this commit |
-| 5. CI (step 5.4, optional) | in progress: workflow written, local gate pending | |
+| 5. CI (step 5.4, optional) | committed; **GitHub run pending** (Yassine pushes) | this commit |
 
 ## Check results
 
@@ -86,6 +86,19 @@ Spot checks (claim in the report, source, result):
 - Ten claims re-checked by the lead against their sources (separate from the agent's ten): 58 commits at `551112c` from 2026-09-16 to 2026-12-09; hashes and dates `03e7a39` (2026-09-17), `9170e54` (2026-10-11), `256cc1f` (2026-10-11), `bf54cff` (2026-10-16), `7484e56` (2026-09-22); personality crf values 0.35 / 0.22 / 0.29 in `simulator/personalities.py`; 4 pipeline sabotage tests that expect exit 3; Atlas scope added 90 on 139 committed points (65%) from `rpt_sprint_metrics`; 65 issues, 343 points, 28.1% finishing after their sprint (`rpt_q1_velocity`); sprint hits 5 / 6 / 9; "byte for byte" seed reproduction stated in `domain-model.md`; D-001 dated 2026-09-17 and D-025 dated 2026-10-30; Nomad PTO share 10.3% (`rpt_q6_team_portfolio`). All match.
 - The agent's own ten spot checks and its "not recorded" list are in the sections below.
 
+**Block 5** (2026-12-09)
+- `.github/workflows/ci.yml`: push and pull_request, `ubuntu-24.04`, `postgres:18.6` service container, `uv sync`, `generate_raw_data.py`, both verify scripts, full pytest, and a guard that fails the job on any `SKIPPED` line. Action versions pinned to commits looked up on GitHub: `actions/checkout` v7.0.1 (`3d3c42e5`), `astral-sh/setup-uv` v10.3.3 (`68559e99`; the latest, v10.4.2, was 6 days old, so a six-week-old release was chosen). uv pinned to 0.13.6.
+- Workflow file parses (PyYAML): 1 job, 6 steps.
+- Skip guard proven: the same step on one Postgres test without `POSTGRES_*` prints the error and exits 1.
+- Local gate: the workflow's own commands (extracted from the file), run in a fresh clone of `b3f013c` (no `raw_data/`, `landing/`, `.env` or `.venv`), with the workflow's environment variables, against a throwaway `postgres:18.6` container started with `docker run --rm` on port 5436 (the only difference from the workflow). Exit 0; `ALL CHECKS PASSED`, `ALL APP CHECKS PASSED`; **143 passed, 0 skipped**, 2,622.95 s; whole script 2,699 s. The container was stopped, and the Docker volume list is identical before and after. The real warehouse (port 5433) was not used.
+
+**What Yassine must check on GitHub** (the run has not happened):
+1. Push `feat/v1-hardening` (or open a pull request) and open the Actions tab: the `CI` run is green and its log ends with `143 passed` and no `SKIPPED` line.
+2. Confirm the Postgres service container was healthy before the first Postgres test, and note the run time (the suite took about 6 minutes on a normal-speed machine).
+3. The sabotage on GitHub: a throwaway branch that breaks one assertion makes the run red on that test. Delete the branch afterwards and do not merge it.
+4. The README badge shows "no status" until a run on `main` exists; it points at `ci.yml` on `main`.
+5. If the run fails on something that passed here, the likely places are the runner image, the uv cache, or the service container's host and port.
+
 ## Decisions taken
 
 - `reconcile.py` exits 2 when it cannot compare (not 1), so "no database" is never read as a mismatch. Same convention as `pipeline.run` (D-046).
@@ -128,8 +141,8 @@ Spot checks (claim in the report, source, result):
 
 ## Uncommitted changes
 
-None after the block 4 commit except `.github/workflows/ci.yml` (block 5, new, not yet gated).
+None after the block 5 commit.
 
 ## Next step
 
-Block 5: run the CI gate locally (the exact workflow commands, with the CI environment variables, against a throwaway `postgres:18.6` container with no named volume), update the docs, add the badge to both READMEs, commit `ci: add GitHub Actions workflow with a Postgres service container`. Then add CI to the journey text, rebuild the PDF, commit `docs: add CI to the journey report`.
+Add CI to the journey text (`docs/journey/aap-journey.md`), rebuild the PDF, check it, and commit `docs: add CI to the journey report`.

@@ -2,6 +2,8 @@
 
 [Version française](README.fr.md)
 
+[![CI](https://github.com/YassineBelhamadia/Agile-Analytics-Pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YassineBelhamadia/Agile-Analytics-Pipeline/actions/workflows/ci.yml)
+
 A data pipeline that combines Jira delivery data with team capacity data across several teams, and answers six questions about how much each team delivers against the people it actually had.
 
 ## At a glance
@@ -272,7 +274,7 @@ Generated and gitignored: `raw_data/` (ground truth), `landing/` (raw API pages)
 | One-command pipeline run from an empty database, with runtime completeness checks | done |
 | pytest wrappers for the verification scripts | done |
 | Final pipeline docs and clean-run guide | done |
-| CI on GitHub Actions, with a Postgres service container | planned, separate branch |
+| CI on GitHub Actions, with a Postgres service container | workflow written and run locally; first GitHub run pending |
 | Power BI dashboard, 5 pages | done |
 | Orchestration (Airflow or similar) | deferred until v1 runs end to end ([D-006](docs/decisions.md#d-006-orchestration-and-the-dbt-vs-plain-sql-write-up-are-deferred)) |
 
@@ -289,7 +291,7 @@ Generated and gitignored: `raw_data/` (ground truth), `landing/` (raw API pages)
 - **Durations are in calendar hours,** nights and weekends included. There is no date dimension yet.
 - **Full refresh only.** Extraction and staging reload everything, requests are sequential, and the whole landing is parsed in memory.
 
-**Next.** CI on its own branch ([etl-plan.md](docs/etl-plan.md#step-54-github-actions-ci-planned-separate-branch)). v1.1 candidates named in the docs: carryover, priority-aware queueing, staggered sprint starts.
+**Next.** Push the branch and check the first CI run on GitHub ([etl-plan.md](docs/etl-plan.md#step-54-github-actions-ci)). v1.1 candidates named in the docs: carryover, priority-aware queueing, staggered sprint starts.
 
 ## About the author
 

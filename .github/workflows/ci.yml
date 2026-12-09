@@ -1,0 +1,77 @@
+# Runs the test suite on every push and pull request, against a Postgres service
+# container, with the same commands as a local run (docs/etl/05-pipeline.md).
+#
+# No secret: the credentials below are throwaway values that exist only inside
+# the job. Action versions are pinned to a commit; the release is in the comment.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        # The same image as warehouse/docker-compose.yml.
+        image: postgres:18.6
+        env:
+          POSTGRES_USER: aap
+          POSTGRES_PASSWORD: ci-throwaway-password
+          POSTGRES_DB: aap_warehouse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aap -d aap_warehouse"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: aap
+      POSTGRES_PASSWORD: ci-throwaway-password
+      POSTGRES_DB: aap_warehouse
+      AAP_API_BASE_URL: http://localhost:8000
+      AAP_API_TOKEN: ci-throwaway-token
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+          enable-cache: true
+
+      - name: Install the project
+        run: uv sync
+
+      - name: Generate the simulated ground truth
+        run: uv run python scripts/generate_raw_data.py
+
+      - name: Verify the mock API against the ground truth
+        run: |
+          uv run python -m mock_api.verify
+          uv run python -m mock_api.verify_app
+
+      - name: Run the full test suite, and fail if any test was skipped
+        run: |
+          set -o pipefail
+          uv run python -m pytest -rs -q | tee pytest.log
+          if grep -q '^SKIPPED' pytest.log; then
+            echo "::error::Some tests were skipped. The Postgres tests need the POSTGRES_* variables."
+            exit 1
+          fi
