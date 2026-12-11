@@ -2,7 +2,7 @@
 
 An evidence-based map of how data flows through this repo. Every statement names the file (and line range where useful) it comes from. Anything I could not confirm from the code is marked **not verified** and collected at the end.
 
-- Written on 2026-11-17, from the code at commit `6927d85` (branch `main`, working tree clean apart from an untracked `dashboard/AAP_dashboard.pbix`).
+- Written on 2026-11-17, from the code at commit `6927d85` (branch `main`). The Power BI file, `dashboard/AAP_dashboard.pbix`, is tracked in git (commit `8b0778e`).
 - Counts (3 teams, 530 issues, ...) are the shipped dataset, `SEED = 22` ([`simulator/clock.py:33`](../simulator/clock.py)).
 - Related pages, not repeated here: [`etl/`](etl/README.md) (one page per stage), [`metrics/`](metrics/README.md) (one per business question), [`decisions.md`](decisions.md), [`domain-model.md`](domain-model.md), [`clean-run.md`](clean-run.md).
 
@@ -38,7 +38,7 @@ flowchart LR
 3. **Staging load.** `load_staging(conn, landing_dir)`, then `completeness.check_staging`.
 4. **dbt build.** `dbt build --project-dir dbt --profiles-dir dbt` as a subprocess (`build_dbt`, 180-189), then `check_marts` and `check_reports`.
 
-**It does not:** generate `raw_data/` (a precondition, exit 2 with the command to run), start Postgres, run pytest, or compare anything with `simulator/sprint_report.py`.
+**It does not:** generate `raw_data/` (a precondition, exit 2 with the command to run), start Postgres, run pytest, or compare anything with `simulator/sprint_report.py` (that is `scripts/reconcile.py`, a separate command, section 8).
 
 **Exit codes** (`pipeline/run.py:61-66`, docs in [`etl/05-pipeline.md`](etl/05-pipeline.md#schema-or-contract)):
 
@@ -219,7 +219,7 @@ Row counts are from [`etl/04-metrics.md`](etl/04-metrics.md#business-question-mo
 
 **dbt: 229 data tests** (`PASS=254` in `dbt build` = 8 views + 17 tables + 229 tests). Breakdown from `dbt/target/manifest.json` (generated 2026-11-14): 154 `not_null`, 13 `unique`, 16 `relationships`, 12 `accepted_values`, 16 `expected_row_count`, 6 `unique_combination`, and **12 singular tests** in `dbt/tests/`: breach-rollups add up, each transition in exactly one sprint window, each user assigned in one team, fact teams match their sprint, PTO within person-days, Q5 counts every created issue, rollup flag matches labels, sprint metrics cover every membership, sprint number matches name, status stays chain without gaps, story points null exactly for Epics, transitions join every dimension once. The `expected_row_count` tests **hardcode the SEED=22 counts** (`dbt/tests/generic/expected_row_count.sql`, e.g. `expected: 36` in `_metrics__sprint.yml`).
 
-**pytest: 140 tests** (from `pytest --co`): extraction 18, staging 33, staging reconciliation 10, dbt 19, metrics 26, mock API verify 4, pipeline 30. They use the real `raw_data/`, build into throwaway schemas (`staging_test`, `stg_test`, `marts_test`) or databases (`aap_pipeline_test`, `aap_test_shared`), and never touch the real schemas. Many checks have a paired `test_sabotage_*` test that breaks one thing on purpose and asserts the right check fails; I did not audit that every check has one.
+**pytest: 143 tests** (from `pytest --co`): extraction 18, staging 33, staging reconciliation 10, dbt 19, metrics 26, reconcile command 3, mock API verify 4, pipeline 30. They use the real `raw_data/`, build into throwaway schemas (`staging_test`, `stg_test`, `marts_test`) or databases (`aap_pipeline_test`, `aap_test_shared`), and never touch the real schemas. Many checks have a paired `test_sabotage_*` test that breaks one thing on purpose and asserts the right check fails; I did not audit that every check has one.
 - `test_staging_reconciliation.py`: all 8 staging tables equal `raw_data/` row by row (the test reads the JSON directly, imports nothing from `mock_api/`).
 - `test_metrics.py`: the sprint metrics equal the answer key, and Q1 to Q5 are recomputed in plain Python from `raw_data/` and compared; Q6 must equal Q1 to Q5 team by team.
 - `test_pipeline.py`: a real run from an empty database, one row lost at each stage boundary (exit 3), exit codes, mock API cleanup, SIGTERM, the target line.
@@ -228,9 +228,10 @@ Row counts are from [`etl/04-metrics.md`](etl/04-metrics.md#business-question-mo
 **Runtime checks inside `pipeline.run`** (`pipeline/completeness.py`): counts only, between adjacent stages, with no hardcoded dataset numbers: manifest vs. files on disk; landed records vs. staging rows; each dim/fact vs. its staging table (`MARTS_FROM_STAGING`, 31-39); each `rpt_` table vs. the table it is built from (e.g. `rpt_sprint_metrics` rows = `dim_sprint` rows). They do **not** compare values.
 
 **Is there a check that produces "36 of 36 team-sprints reconciled"?**
-- **The reconciliation exists, but it only runs under pytest.** `tests/test_metrics.py::test_sprint_metrics_match_sprint_report_for_every_sprint` (line 174) builds the answer key with `compute_sprint_report` on `raw_data/`, reads `rpt_sprint_metrics`, asserts `len(actual) == 36` and `differences(expected, actual) == {}` over six values (committed, scope added, completed, hit, bug count, issue count). It **prints no "36 of 36" line**; it passes or fails.
-- **`pipeline.run` does not run it.** Its only "36" is the count equality `rpt_sprint_metrics` = `dim_sprint` = 36.
-- **The words "36 of 36 ... reconciled" appear only inside the Power BI file** (`dashboard/AAP_dashboard.pbix`, untracked): the `data` page's footer text box (`Refreshed by pipeline.run · 36 of 36 sprints reconciled`) and the "Definition of done" text box (`36 of 36 team-sprints reconciled with the source`, `229 dbt data tests pass`, `140 Python tests pass`, `48 modelling decisions logged`). In the report definition these are **static text runs, not DAX measures or queries**; no code in the repo emits or refreshes them (grepping the `.py`, `.sql` and `.yml` files for "reconciled" finds nothing; the word appears only in prose in the docs, `README.md` and `CLAUDE.md`). They are true today (the test passes, 229 and 140 match, D-001 to D-048 is 48 entries), but they will not change if the data does.
+- **Yes, since 2026-12-09: `scripts/reconcile.py`** prints one line per team and `36 of 36 sprints reconciled`, or names each sprint and value that differs ([`etl/04-metrics.md`](etl/04-metrics.md#the-reconciliation-as-a-command-scriptsreconcilepy), D-049).
+- **The same comparison runs under pytest.** `tests/test_metrics.py::test_sprint_metrics_match_sprint_report_for_every_sprint` (line 174) builds the answer key with `compute_sprint_report` on `raw_data/`, reads `rpt_sprint_metrics`, asserts `len(actual) == 36` and `differences(expected, actual) == {}` over six values (committed, scope added, completed, hit, bug count, issue count). The test prints no "36 of 36" line; it passes or fails.
+- **`pipeline.run` runs neither.** Its only "36" is the count equality `rpt_sprint_metrics` = `dim_sprint` = 36.
+- **The words "36 of 36 ... reconciled" also appear inside the Power BI file** (`dashboard/AAP_dashboard.pbix`): the `data` page's footer text box (`Refreshed by pipeline.run · 36 of 36 sprints reconciled`) and the "Definition of done" text box (`36 of 36 team-sprints reconciled with the source`, `229 dbt data tests pass`, `140 Python tests pass`, `48 modelling decisions logged`). In the report definition these are **static text runs, not DAX measures or queries**; no code in the repo emits or refreshes them (grepping the `.py`, `.sql` and `.yml` files for "reconciled" finds nothing; the word appears only in prose in the docs, `README.md` and `CLAUDE.md`). Typed text does not follow the data. As of 2026-12-09 the report still says 140 Python tests and 48 decisions; the repository has 143 and 49.
 
 ## 9. Power BI contract
 
@@ -250,12 +251,12 @@ Row counts are from [`etl/04-metrics.md`](etl/04-metrics.md#business-question-mo
 
 Things I found that are surprising, brittle or inconsistent with the docs.
 
-1. **Static "reconciled" claims in the dashboard** (section 8). The footer and the definition of done are typed text, not computed from the warehouse, and `pipeline.run` does not run the reconciliation they describe.
+1. **Static claims in the dashboard** (section 8). The footer and the definition of done are typed text, not computed from the warehouse. `scripts/reconcile.py` is the live proof of the reconciliation line; the typed test and decision counts are out of date until someone edits the report.
 2. **`dbt build` is tied to SEED=22.** The 16 `expected_row_count` tests hardcode the shipped counts, while `pipeline/completeness.py` is seed-agnostic. A different seed makes `pipeline.run` fail at `dbt build` (exit 1), not at a completeness check.
 3. **`CLAUDE.md` says the ingestion client maps Jira's custom fields.** The client returns raw bytes; the mapping (`customfield_10016`, `customfield_10020`, status IDs) is in `ingestion/parse.py`.
 4. **Sprint-issue pages are extracted and landed but never loaded** into staging. Memberships come from the changelog only; the sprint-issue lists are only used as an independent check.
 5. **`self` URLs in API payloads always say `http://localhost:8000`** (`mock_api/config.py:20`), whatever port the app serves on. Nothing in the pipeline follows them.
-6. **README says `dashboard/` is "(empty), planned, not started"**, but `dashboard/AAP_dashboard.pbix` exists (untracked: it is neither committed nor gitignored). `CLAUDE.md` also lists the dashboard as "later".
+6. **Closed on 2026-12-09.** The READMEs and `CLAUDE.md` used to call the dashboard empty or not started while `dashboard/AAP_dashboard.pbix` existed. The file is tracked, and they now describe it. The file itself is binary: git cannot show what changed in it, and no test reads it.
 7. **"Sprint goal hit" has no sprint goal behind it.** `is_hit` is `completed >= committed`, and `completed` includes scope-added points, so a sprint can be a hit with committed work unfinished (documented in `sprint_report.py` and `domain-model.md`).
 8. **No carryover:** unfinished work stays in its original sprint, so 343 points never count in any sprint's velocity (documented, `etl/04-metrics.md`). The dashboard's "late work share" is the visible effect.
 9. **The sentinel `'ALL'`** in `team_key` marks rollup rows in Q3 and Q4, and `rpt_q6_team_portfolio` filters on it. Tolerable, but a real team key `ALL` would collide.

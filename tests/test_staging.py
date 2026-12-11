@@ -225,7 +225,9 @@ def test_values_survive_the_round_trip(conn, landing: Path) -> None:
     for row in contents(conn, sprints):
         start_at, end_at = row[4], row[5]
         assert start_at.astimezone(UTC).hour == 9 and end_at.astimezone(UTC).hour == 9
-        assert (end_at - start_at).days == 14
+        # Subtracted in UTC: two datetimes sharing a zone subtract as wall-clock times, so a clock change inside
+        # a sprint (Africa/Casablanca, March 2024) would give 13 days and 23 hours.
+        assert (end_at.astimezone(UTC) - start_at.astimezone(UTC)).days == 14
 
     landed = {(r["team_key"], r["sprint_id"]): r["pto_days"] for r in json.loads((landing / "capacity" / "page-0000.json").read_bytes())["values"]}
     stored = dict(((t, s), p) for t, s, p in conn.execute(f"select team_key, sprint_id, pto_days from {TEST_SCHEMA}.capacity").fetchall())

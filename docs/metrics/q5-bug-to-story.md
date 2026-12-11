@@ -27,6 +27,19 @@ Small counts remain: a two-week Atlas period has 1 to 7 Stories. Read the cumula
 - **Arrival mix is a simulator parameter.** Bugs are 28% of Phoenix arrivals, 15% of Atlas's and 22% of Nomad's (`simulator/personalities.py`), and about one sprint in six is a "bug incident" sprint with 40% Bugs (`simulator/sprint_cycle.py`). Incidents are not recorded in the data. Nomad's rise in periods 3 to 8 is consistent with them, but that is an inference.
 - **One team per user, and a team per project.** An issue's team is its project.
 
+## What can and can't be said about Nomad's rise
+
+- **The cumulative ratio rises, then falls back part of the way.** It is 0.43 before Sprint 1 and 0.38 after it, climbs to a peak of 0.89 at Sprint 8, and falls to 0.79 by Sprint 12. "Bugs per Story went from 0.43 to 0.79" is true of the two ends and hides that shape.
+- **Single sprints are too small to call a trend.** Nomad creates 4 to 6 Stories and 1 to 8 Bugs in a sprint, so its per-sprint ratio swings from 0.25 to 1.60, and one Bug more or less moves a point by 0.17 to 0.25.
+
+```sql
+select period_number, bug_count, story_count,
+       round(bug_to_story_ratio, 2) as ratio, round(cumulative_bug_to_story_ratio, 2) as cumulative
+from marts.rpt_q5_bug_to_story_ratio
+where team_key = 'NMD'
+order by period_number;
+```
+
 ## How it was verified
 
 `tests/test_metrics.py` recomputes every period's counts and both ratios in plain Python from `raw_data/issues.json` and `sprints.json` (windows at 09:00 UTC):

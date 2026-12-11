@@ -110,7 +110,7 @@ Prints the rows loaded per table and exits 0. On a parse error, a missing variab
 | `test_conflicting_pages_are_refused` | A board whose project name disagrees with the issues' project fails the parse. |
 | `test_loaded_counts_match_the_shipped_dataset` | The same counts, in Postgres. |
 | `test_tables_have_typed_columns_primary_keys_and_no_foreign_keys` | Every column has its declared type. The primary keys are as specified, and there are no foreign keys. |
-| `test_values_survive_the_round_trip` | Sprint instants are 09:00 UTC and 14 days long. `pto_days` equals the landed float exactly. Every `_source_file` is a manifest file. |
+| `test_values_survive_the_round_trip` | Sprint instants are 09:00 UTC and 14 days apart, measured in UTC so the session time zone can't change the result (checked with UTC and Africa/Casablanca, whose March clock change gave 13 days before). `pto_days` equals the landed float exactly. Every `_source_file` is a manifest file. |
 | `test_rerun_gives_identical_contents` | A second load gives identical rows on every column but `_loaded_at`, which has one value per run and changes between runs. |
 | `test_sabotage_the_rerun_comparison_catches_a_changed_value` | **Sabotage:** changing one `pto_days` by 1e-9 makes that comparison fail. |
 | `test_failed_parse_leaves_the_previous_tables_intact` | A truncated page fails the load, and every table, `_loaded_at` included, is unchanged. |

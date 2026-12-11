@@ -58,6 +58,61 @@ The deadline rule and the breach definition are those of [`../domain-model.md`](
 
 **Open and overdue at the as-of instant:** 3 issues, all Bugs: PHX-161 (Phoenix Sprint 11, due 2024-06-21), NMD-89 (due 2024-07-01) and NMD-91 (due 2024-07-02), both Nomad Sprint 12.
 
+## How much of the committed vs. scope-added gap is built in
+
+**Part of it comes from the due-date rule, not from how teams treat added work.** The rule is authored ([D-015](../decisions.md#d-015-deadline-duedate-rule-is-an-authored-policy)): a Story or Task is due on its sprint's last workday whenever it joined, and a Bug 5 workdays after it joined, capped at that same day. Work added mid-sprint therefore gets about half the time.
+
+Resolved issues, shipped data. "Given" runs from the day the issue joined the sprint to its due date, "taken" from that day to its resolution:
+
+| Commitment | Issue type | Resolved | Days given | Days taken | Working days given | Working days taken | Late |
+|---|---|---|---|---|---|---|---|
+| committed | all | 241 | 9.8 | 6.9 | 7.8 | 5.5 | 19.5% |
+| scope added | all | 72 | 5.0 | 7.8 | 4.0 | 5.4 | 54.2% |
+| committed | Story | 113 | 11.0 | 7.0 | 9.0 | 5.6 | 12.4% |
+| scope added | Story | 39 | 5.2 | 7.3 | 4.2 | 5.1 | 43.6% |
+| committed | Task | 57 | 11.0 | 7.7 | 9.0 | 6.0 | 12.3% |
+| scope added | Task | 19 | 4.7 | 8.9 | 3.9 | 6.2 | 78.9% |
+| committed | Bug | 71 | 7.0 | 6.1 | 5.0 | 4.9 | 36.6% |
+| scope added | Bug | 14 | 4.6 | 7.5 | 3.5 | 5.2 | 50.0% |
+
+- **Added work takes about as many working days as committed work (5.4 against 5.5) and is given about half as many (4.0 against 7.8).** So "added work is late 2.8 times more often" says as much about the deadline given to it as about its delivery.
+- **The gap is small for Nomad:** 34.8% late for added work against 28.6% for committed (8 of 23, and 18 of 63). It is wide for Phoenix (63.0% against 16.8%) and Atlas (63.6% against 14.3%).
+- The averages are over resolved issues only, like the headline.
+
+<details>
+<summary>The query behind the table</summary>
+
+```sql
+-- Days given = due date minus the day the issue joined its first sprint (the join that set the due date).
+-- Days taken = resolution day minus that same day. Resolved issues only, so both columns cover the same issues.
+with joined as (
+    select distinct on (issue_id) issue_id, (added_at at time zone 'UTC')::date as joined_on
+    from marts.fct_sprint_membership
+    order by issue_id, added_at, sprint_id
+),
+per_issue as (
+    select o.commitment, o.issue_type, o.outcome,
+           o.duedate - j.joined_on       as given,
+           o.resolved_date - j.joined_on as taken,
+           (select count(*) from generate_series(j.joined_on + 1, o.duedate, interval '1 day') d
+             where extract(isodow from d) < 6)       as given_working,
+           (select count(*) from generate_series(j.joined_on + 1, o.resolved_date, interval '1 day') d
+             where extract(isodow from d) < 6)       as taken_working
+    from marts.rpt_q3_deadline_outcomes o
+    join joined j using (issue_id)
+    where o.outcome in ('late', 'on_time')
+)
+select commitment, coalesce(issue_type, 'All types') as issue_type, count(*) as resolved,
+       round(avg(given), 1) as days_given, round(avg(taken), 1) as days_taken,
+       round(avg(given_working), 1) as working_given, round(avg(taken_working), 1) as working_taken,
+       round(100.0 * count(*) filter (where outcome = 'late') / count(*), 1) as late_pct
+from per_issue
+group by commitment, rollup (issue_type)
+order by commitment, issue_type nulls first;
+```
+
+</details>
+
 ## Limits
 
 - **No carryover.** 65 issues finish after their sprint ended (Q1), and all 65 are late by construction: no due date is after its sprint's last workday. They are 65 of the 86 late issues (75.6%). The other 21 were Bugs that missed a 5-workday deadline inside their sprint. In a real team, the unfinished work would have been replanned into the next sprint with a new date.

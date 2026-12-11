@@ -19,13 +19,13 @@ defensible in an interview, including the options we rejected.
 
 ## Repo layout
 - `simulator/`: SimPy simulator, per-team random streams, persistence. Done. Do not touch unless asked.
-- `scripts/`: `generate_raw_data.py` writes `raw_data/` (ground truth, gitignored, regenerable); `check_warehouse.py`; `test_hooks.sh`.
+- `scripts/`: `generate_raw_data.py` writes `raw_data/` (ground truth, gitignored, regenerable); `check_warehouse.py`; `reconcile.py`; `test_hooks.sh`.
 - `mock_api/`: FastAPI app, Jira-shaped endpoints plus `/capacity`, from `raw_data/`. Done, capacity included.
 - `ingestion/`: `client.py` + `extract.py` land raw pages and `manifest.json` in gitignored `landing/`;
   `parse.py` + `load_staging.py` fill all 8 `staging` tables, reconciled with `raw_data/`. `tests/`: pytest, no server.
 - `pipeline/`: one-command run, mock API subprocess, runtime completeness checks (docs/etl/05-pipeline.md).
 - `warehouse/`: Postgres compose file. `dbt/`: `stg` views, `marts` star schema (natural keys) + `rpt_` metric tables (D-033).
-- `.githooks/` + `.claude/settings.json`: hooks, permissions. `dashboard/`: Power BI, later. `docs/`: source of truth.
+- `.githooks/` + `.claude/settings.json`: hooks, permissions. `.github/workflows/ci.yml`: CI, full suite, no skips. `dashboard/`: Power BI report, 5 pages (binary; no test reads it). `docs/`: source of truth.
 
 ## Stack (locked, do not redesign; reasons in `docs/stack.md`)
 - Python (simulation, extraction, parsing), uv, pytest, FastAPI + uvicorn (mock API).
@@ -75,7 +75,7 @@ defensible in an interview, including the options we rejected.
 counts must match these. Staging also equals raw_data/ row by row (raw timestamps truncated to ms; docs/etl/02-staging.md).
 - Marts (dbt): dims 3 teams / 12 users / 36 sprints / 530 issues; facts 1,488 / 320 / 36 (dbt tests check these).
   Metrics: `rpt_sprint_metrics` equals sprint_report.py on all 36 sprints (hits PHX 5, NMD 6, ATL 9); index docs/metrics/. 10 `rpt_` tables;
-  `is_rollup` splits `rpt_q3_breach_rate` 18/30 and `rpt_q4_time_in_status` 12/4 (D-047). `dbt build`: PASS=254. pytest: 140 passed, 0 skipped.
+  `is_rollup` splits `rpt_q3_breach_rate` 18/30 and `rpt_q4_time_in_status` 12/4 (D-047). `dbt build`: PASS=254. pytest: 143 passed, 0 skipped.
 - Landing: 3 boards, 36 sprints, 530 issues, 36 capacity rows, changelogs 1,488 status + 320
   Sprint entries, 320 sprint-issue entries; 579 files at default page sizes, reruns byte-identical.
 - Calibration: seeds 1-60, held out 61-100 (`simulator/calibration.py`); results only in domain-model.md.
@@ -85,6 +85,7 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 - Data / mock API: `uv run python scripts/generate_raw_data.py`; `uv run uvicorn mock_api.app:app --port 8000`
 - Whole pipeline (Postgres up, `raw_data/` generated, API port free): `uv run --env-file .env python -m pipeline.run`.
   Exit 0 ok, 1 stage failed, 2 precondition (nothing written), 3 completeness check failed, 130 Ctrl-C, 143 SIGTERM (D-046, D-048). Its first line names the target database.
+- Reconcile (warehouse built; read only; 0 all match, 1 mismatch, 2 could not run; D-049): `uv run --env-file .env python scripts/reconcile.py` -> `36 of 36 sprints reconciled`. Demo order: `docs/demo.md`.
 - Verify: `uv run python -m mock_api.verify`, `uv run python -m mock_api.verify_app`, `uv run python -m simulator.calibration`
 - Postgres up (postgres:18.6, localhost:5433, credentials from the root `.env`; copy `.env.example`):
   `docker compose --env-file .env -f warehouse/docker-compose.yml up -d --wait`
@@ -94,9 +95,10 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 - Tests: `uv run --env-file .env python -m pytest -rs` (Postgres tests skip without `POSTGRES_*`; gates need 0 skipped; `--reverse` runs them backwards)
 - Fast subset, no database, not a gate: `uv run python -m pytest -m "not postgres"`. Only read-only tests may use `built_warehouse` (D-045).
 - Hooks: `sh scripts/test_hooks.sh`; enable once per clone (Yassine only): `git config core.hooksPath .githooks`
+- Journey PDF (reportlab one-off, not a dependency): `uv run --with reportlab==5.1.3 python scripts/build_journey_pdf.py` (docs/journey/)
 
 ## Working rules
-- Commit only on a feature branch (`feat/etl-session-N`), one commit per `docs/etl-plan.md` step,
+- Commit only on a feature branch (`feat/etl-session-N`, or the one a task names), one commit per `docs/etl-plan.md` step,
   after its gate passes, with the plan's message verbatim. Hooks enforce the format and the docs
   check (`docs/workflow.md`). Never push. Gate fails twice: stop, write a failure note, no commit.
 - Conventional Commits (feat, fix, refactor, docs, chore, test, ci); subject <= 72 chars. Never
@@ -110,14 +112,10 @@ counts must match these. Staging also equals raw_data/ row by row (raw timestamp
 - No credentials in tracked files. `.env` is gitignored; `.env.example` holds placeholders.
 - Keep reports short: what changed, verification results, what was assumed, what was left out.
 
-## Current phase: ETL build, target date to be set (steps and gates: `docs/etl-plan.md`)
-0-1. Sessions 0 and 1: workflow scaffolding; capacity endpoint, Postgres in Docker, extraction client (done)
-2. Session 2: parsing and staging tables (done, on `feat/etl-session-2`)
-3. Session 3: dbt star schema (done, on `feat/etl-session-3`; docs/etl/03-dbt-star-schema.md)
-4. Session 4: sprint metrics and the six business questions (done, on `feat/etl-session-4`; docs/metrics/)
-5. Session 5: one-command pipeline, tests, docs, clean run from an empty database (done, on `feat/etl-session-5`; docs/clean-run.md)
-
-Next: CI on its own branch (etl-plan step 5.4), then the Power BI dashboard. Never cut the reconciliation against `sprint_report.py`.
+## Current phase: v1 built, hardening before the presentation (steps and gates: `docs/etl-plan.md`)
+Sessions 0 to 5 are done and merged: pipeline, tests, docs, clean run, and the 5-page Power BI report.
+Now: "v1 hardening" on `feat/v1-hardening`; progress, results and next step in `docs/v1-hardening-state.md` (read it first).
+Next: Yassine pushes the branch and checks the first GitHub run of `.github/workflows/ci.yml` (etl-plan step 5.4). Never cut the reconciliation against `sprint_report.py`.
 
 ## Maintaining this file
 Update it whenever a decision, rule, command, phase or verification target changes, in the

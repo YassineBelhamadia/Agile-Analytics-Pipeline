@@ -25,7 +25,7 @@ Rules for this file:
 | 5.1 | 5 | `feat(pipeline): add one-command pipeline run with completeness checks` | done |
 | 5.2 | 5 | `test(pipeline): add pytest wrappers for the mock API verify scripts` | done |
 | 5.3 | 5 | `feat(metrics): flag rollup rows in breach rate and time in status` | done |
-| 5.4 | after 5 | `ci: add GitHub Actions workflow with a Postgres service container` | planned, separate branch |
+| 5.4 | v1 hardening | `ci: add GitHub Actions workflow with a Postgres service container` | committed on `feat/v1-hardening`, GitHub run pending |
 | 5.5 | 5 | `docs: finalize pipeline documentation and clean-run guide` | done |
 
 ---
@@ -618,13 +618,13 @@ feat(metrics): flag rollup rows in breach rate and time in status
 Adds is_rollup to rpt_q3_breach_rate and rpt_q4_time_in_status, so a BI tool can keep totals out of its sums, with a test that it matches the rollup labels.
 ```
 
-### Step 5.4: GitHub Actions CI (planned, separate branch)
+### Step 5.4: GitHub Actions CI
 
-**Not part of the Session 5 branch.** Moved at session start (2026-11-06) to its own branch, to run afterwards. Until then the repo has everything else: the one-command run, the full suite with its fast subset, and the clean-run acceptance done by hand and recorded in [`etl/05-pipeline.md`](etl/05-pipeline.md#clean-run-acceptance). The README status tables say "planned, separate branch", and nothing runs the tests on push. A run cancelled with SIGTERM stops the mock API and exits 143 ([D-048](decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)).
+**Moved out of Session 5 on 2026-11-06, done in the v1 hardening run on 2026-12-09** (block 5, on `feat/v1-hardening`). The workflow is committed and its commands pass locally. It has **not run on GitHub yet**: Claude Code never pushes, so Yassine does. The README badge shows "no status" until the first run. A run cancelled with SIGTERM stops the mock API and exits 143 ([D-048](decisions.md#d-048-sigterm-stops-the-run-like-ctrl-c-and-the-run-names-its-target-database)).
 
 - **Goal.** Every push and pull request runs the test suite against a Postgres service container, with the same commands as a local run.
 - **Scope.** One workflow: check out, install uv and `uv sync`, `uv run python scripts/generate_raw_data.py`, the mock API's verify scripts, then the suite D-045 chooses for CI, with a `postgres:18.6` service container (the same image as [`warehouse/docker-compose.yml`](../warehouse/docker-compose.yml)) and `POSTGRES_*` and `AAP_API_*` set in the job's environment. No secret: the credentials are throwaway values that exist only in the job. Action versions are pinned to exact releases, chosen at step start.
-- **Expected files.** `.github/workflows/ci.yml` (new); `docs/etl/05-pipeline.md`, `docs/stack.md` (CI is now in use), `docs/decisions.md` (D-045 consequence, if CI changes it), this file.
+- **Expected files.** `.github/workflows/ci.yml` (new); `docs/etl/05-pipeline.md`, `docs/stack.md` (CI is now in use), `docs/decisions.md` (D-045 consequence, if CI changes it), this file, both READMEs (badge and status), `CLAUDE.md`.
 - **Gate.**
   - Locally: the workflow file parses, and every command it runs has passed locally with the same environment variables.
   - **On GitHub, which needs Yassine:** Claude Code never pushes. Yassine pushes the branch; the run must be green and show 0 skipped tests.
@@ -638,6 +638,9 @@ ci: add GitHub Actions workflow with a Postgres service container
 
 Runs the test suite on every push and pull request against a postgres:18.6 service container, with the same commands as a local run.
 ```
+
+- **Result (2026-12-09).** Local gate: the workflow's own commands, run in a fresh clone of the branch (no `raw_data/`, `landing/`, `.env` or virtual environment), with the workflow's environment variables, against a throwaway `postgres:18.6` container on port 5436 instead of 5432. `uv sync`, `generate_raw_data.py` and both verify scripts passed (`ALL CHECKS PASSED`, `ALL APP CHECKS PASSED`), and the suite gave 143 passed, 0 skipped in 2,622.95 s (the machine was running about 8 times slower than usual). The whole script took 2,699 s and exited 0.
+- **What Yassine checks on GitHub.** After pushing the branch: the run is green and its log shows `143 passed` with no `SKIPPED` line; then a throwaway branch that breaks one assertion makes the run red on that test, and is deleted afterwards without merging.
 
 ### Step 5.5: final documentation and the clean-run acceptance
 
@@ -681,7 +684,7 @@ The internship ends mid-November, taken here as Friday 2026-11-13: 9 working day
 | 5.3 | `is_rollup` on the two rollup tables | 0.5 | 2026-11-06 | keep |
 | 5.5 | Clean-run acceptance and final docs | 1 | 2026-11-09 | keep, shorten the polish |
 | **✂ cut line** | **Moved out of the session on 2026-11-06. Everything above is done.** | | | |
-| 5.4 | GitHub Actions CI, on its own branch (needs Yassine to push) | 1 | after Session 5 | cut first |
+| 5.4 | GitHub Actions CI (done in the v1 hardening run; Yassine pushes to see it run) | 1 | 2026-12-09 | cut first |
 | | Buffer (shared with the dashboard) | 3 | 2026-11-13 | |
 
 Total planned work: 4.75 days. Steps 5.1 to 5.3 and 5.5 were all finished on 2026-11-06, ahead of these targets, which leaves CI and the dashboard the rest of the time.
@@ -689,3 +692,60 @@ Total planned work: 4.75 days. Steps 5.1 to 5.3 and 5.5 were all finished on 202
 Step 5.5 is never cut, only shortened: the acceptance and the README numbers stay, "docs polish" goes (the third item in the cut order; the second, the date dimension, is not in v1). The reconciliation against `simulator/sprint_report.py` is never cut.
 
 **Final report after 5.5:** a table of the commits; the clean-run counts and times; the suite and fast-subset runtimes; what the dashboard can rely on (the ten `rpt_` tables, their grains, `is_rollup`); every assumption made, and anything cut.
+
+---
+
+## v1 hardening: get v1 ready to present
+
+Branch: `feat/v1-hardening`. Added on 2026-12-09 and run unattended, blocks in order. Block 5 is [step 5.4](#step-54-github-actions-ci). Progress and results are in [`v1-hardening-state.md`](v1-hardening-state.md). This section takes more commits than the 4 of a session, one per block.
+
+**If a gate fails twice** in this section: write the failure note in the state file, do not commit that work, set it aside with `git stash push -u`, and go on with what does not depend on it. This replaces "stop" for these blocks only.
+
+### Block 1: the repo tells the truth
+
+- **Scope.** Both READMEs, `CLAUDE.md`, the walkthrough and the project metadata describe what v1 contains: the dashboard exists, `05-pipeline.md` is done, the author links work. The unused console script and its "Hello" function go.
+- **Gate.** `uv sync` succeeds. `grep -rniE "planned, not started|planned, empty|Hello from" README*.md src CLAUDE.md` finds nothing. Every relative link in the changed pages resolves. The French and English READMEs say the same thing.
+- **Commit message:**
+
+```
+docs: describe the shipped dashboard and clean up leftovers
+
+Both READMEs, the walkthrough and the project metadata now match what v1 contains.
+```
+
+### Block 2: a reconciliation that can be shown live
+
+- **Scope.** `scripts/reconcile.py` compares `marts.rpt_sprint_metrics` with the answer key and prints the result; tests with a sabotage case; `docs/demo.md`. It is not part of `pipeline.run` ([D-044](decisions.md#d-044-the-completeness-check-is-its-own-module-and-compares-counts-between-adjacent-stages)).
+- **Gate.** `uv run --env-file .env python scripts/reconcile.py` prints 36 of 36 and exits 0. The sabotage test makes the check fail as designed. The full suite passes with 0 skipped.
+- **Commit message:**
+
+```
+feat(scripts): add a visible sprint reconciliation command
+
+Prints how many sprints match the answer key and names any difference, with a sabotage test and a demo guide.
+```
+
+### Block 3: honest limits and a robust test
+
+- **Scope.** The sprint-length check in `tests/test_staging.py` works in any session time zone; the SIGTERM-during-dbt test is run three times; the Q3 and Q5 pages and the demo guide state the limits behind the findings.
+- **Gate.** The full suite passes with 0 skipped. Every number added to the docs is reproduced by a recorded query.
+- **Commit message:**
+
+```
+fix(tests): make sprint length check timezone-safe
+
+Also documents the limits behind the deadline and bug findings so they are stated before being asked.
+```
+
+### Block 4: the decisions and journey PDF
+
+- **Scope.** `docs/journey/aap-journey.md`, its PDF, and `scripts/build_journey_pdf.py`, written from repository records only.
+- **Gate.** The PDF builds with one command. Every page is rendered to an image and looked at: nothing cut off, no raw Markdown, accents correct. Ten numbers or claims are checked against their source and listed in the state file.
+- **Commit message:**
+
+```
+docs: add the decisions and journey report
+
+A PDF built from the repository records, with its source and build script.
+```
+
